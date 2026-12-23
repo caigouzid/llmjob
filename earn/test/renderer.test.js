@@ -329,6 +329,18 @@ describe('boot with the full bridge', () => {
     expect(api.saveSettings).not.toHaveBeenCalled();
   });
 
+  it('keeps the saved endpoint when START is pressed with an invalid edit in the box', async () => {
+    const { api } = makeFullApi();
+    await boot({ api });
+    setInput($('set-pool'), 'stratum+ssl://pool.example:4444');
+    jest.advanceTimersByTime(400);
+    expect(api.saveSettings).toHaveBeenLastCalledWith(expect.objectContaining({ endpoint: 'ssl://pool.example:4444' }));
+    setInput($('set-pool'), 'stratum+ssl://https://herominers.com');
+    jest.advanceTimersByTime(400);
+    click($('btn-start'));
+    expect(api.startMiner).toHaveBeenLastCalledWith(expect.objectContaining({ endpoint: 'ssl://pool.example:4444' }));
+  });
+
   // A fresh install has no region of its own yet, so it takes the nearest.
   it('picks the nearest region only when none was saved', async () => {
     const { api } = makeFullApi();
@@ -652,7 +664,7 @@ describe('boot with the full bridge', () => {
     click(document.querySelector('[data-mode="auto"]'));
     click($('btn-start'));
     expect(api.startMiner).toHaveBeenCalledWith({
-      address: ADDR, worker: 'w1', region: 'us2', mode: 'auto', mdlAddress: '', shareLlm: false,
+      endpoint: '', address: ADDR, worker: 'w1', region: 'us2', mode: 'auto', mdlAddress: '', shareLlm: false,
       cpuMining: false, xmrAddress: '', cpuThreads: 0, pool: 'herominers',
     });
     expect($('addr-static').hidden).toBe(false);
@@ -742,7 +754,7 @@ describe('boot with the full bridge', () => {
     // No mode falls back to 'auto', the default everywhere else. It used to be
     // 'mining', a run without the LLM that nobody chose.
     expect(api.startMiner).toHaveBeenLastCalledWith({
-      address: ADDR, worker: 'this-rig', region: 'us2', mode: 'auto', mdlAddress: '', shareLlm: false,
+      endpoint: '', address: ADDR, worker: 'this-rig', region: 'us2', mode: 'auto', mdlAddress: '', shareLlm: false,
       cpuMining: false, xmrAddress: '', cpuThreads: 0, pool: 'herominers',
     });
     // A new run forgets the last run's card, so an engine that names none (an

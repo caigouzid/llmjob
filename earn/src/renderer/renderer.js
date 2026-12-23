@@ -82,6 +82,7 @@
     region: 'us',
     poolNames: {},       // pool id -> name, from config.pools
     endpoint: '',        // the Pearl pool address in Settings, as typed
+    savedEndpoint: '',   // the custom override last saved; '' means a preset/default
     endpointChoices: [], // the preset endpoints in the box's suggestion list
     customPool: false,   // the address is a valid endpoint, but not a preset
     shareLlm: false,     // API tab: share the local LLM on port 8000
@@ -1060,6 +1061,7 @@
   function pickPool(pool, region) {
     el.setPool.value = endpointForChoice(pool, region);
     state.endpoint = el.setPool.value;
+    state.savedEndpoint = '';
     state.region = region;
     renderPoolName();
   }
@@ -1073,8 +1075,10 @@
     const endpoint = normalizePoolEndpoint(typed);
     if ((typed && !endpoint) || (endpoint && !endpointValid(endpoint))) return;
     const choice = poolChoice();
+    const override = endpointChoice(endpoint) ? '' : endpoint;
+    state.savedEndpoint = override;
     Promise.resolve(api.saveSettings({
-      endpoint: endpointChoice(endpoint) ? '' : endpoint,
+      endpoint: override,
       pool: choice.pool,
       region: choice.region,
       worker: el.setWorker.value.trim() || state.defaultWorker,
@@ -1094,9 +1098,16 @@
   // only round-trips what is already there.
   function currentSettings() {
     const choice = poolChoice();
-    const endpoint = normalizePoolEndpoint(el.setPool.value);
+    const typed = el.setPool.value.trim();
+    const endpoint = normalizePoolEndpoint(typed);
+    // START rewrites settings.json as a whole. A valid edit decides the
+    // endpoint now ('' for a preset); invalid text keeps the override that was
+    // actually saved, rather than deleting it by omitting the key.
+    const override = endpointValid(endpoint)
+      ? (endpointChoice(endpoint) ? '' : endpoint)
+      : (typed ? state.savedEndpoint || '' : '');
     return {
-      ...(endpointValid(endpoint) && !endpointChoice(endpoint) ? { endpoint } : {}),
+      endpoint: override,
       address: state.address.trim(),
       worker: el.setWorker.value.trim() || state.defaultWorker,
       region: choice.region,
@@ -1415,6 +1426,8 @@
       if (s.endpoint) {
         el.setPool.value = s.endpoint;
         state.endpoint = s.endpoint;
+        const normalized = normalizePoolEndpoint(s.endpoint);
+        state.savedEndpoint = endpointValid(normalized) && !endpointChoice(normalized) ? normalized : '';
         const choice = endpointPoolChoice(s.endpoint);
         if (choice) {
           state.pool = choice.pool;

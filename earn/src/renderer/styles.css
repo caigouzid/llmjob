@@ -276,10 +276,11 @@ input.field-box { user-select: text; }
    the width squeezed; that field is gone. One row keeps Settings inside its
    470px without a scrollbar, with 26px to spare. */
 .conn-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 12px; }
-/* The pool address takes what it needs, the worker name the rest. In a
-   window narrowed toward its 560px minimum the address gives way before the
-   worker box drops under 100px. */
-.conn-grid.pool-grid { grid-template-columns: minmax(0, auto) minmax(100px, 1fr); }
+/* Pool addresses are longer than worker names, so the address gets the
+   larger share instead of only the input's small intrinsic width. In a window
+   narrowed toward its 560px minimum it gives way before the worker box drops
+   under 100px. */
+.conn-grid.pool-grid { grid-template-columns: minmax(220px, 3fr) minmax(100px, 2fr); }
 .settings-note + .conn-grid { margin-top: 12px; }
 .conn-field .fk { font-size: 12px; color: var(--muted-2, #8a8f98); font-weight: 500; margin-bottom: 5px; }
 /* One height for both fields. */
