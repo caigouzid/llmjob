@@ -819,6 +819,21 @@ describe('simple ipc handlers', () => {
     expect(await ctx.invoke('settings:get')).toMatchObject({ region: 'fr', regionSaved: true });
   });
 
+  it('settings:save persists an editable pool endpoint and only whitelisted keys', async () => {
+    const ctx = loadMain();
+    await ctx.invoke('settings:save', {
+      endpoint: 'ssl://pool.example:4444', pool: 'herominers', region: 'us', worker: 'rig-a', resumeMining: true,
+    });
+    const write = ctx.fs.writeFileSync.mock.calls.find(([file]) => String(file).startsWith(SETTINGS_PATH + '.'));
+    expect(JSON.parse(write[1])).toEqual({
+      endpoint: 'ssl://pool.example:4444', pool: 'herominers', region: 'us', worker: 'rig-a',
+    });
+
+    await ctx.invoke('settings:save', { endpoint: null });
+    const last = ctx.fs.writeFileSync.mock.calls.filter(([file]) => String(file).startsWith(SETTINGS_PATH + '.')).pop();
+    expect(JSON.parse(last[1]).endpoint).toBe('');
+  });
+
   // The pool and server name an option that exists: the saved ones, else
   // defaults, which is also what a file from before the choice gets.
   it('settings:get hands back a known pool and a server it has', async () => {
@@ -861,8 +876,13 @@ describe('simple ipc handlers', () => {
     const ctx = loadMain();
     // The worker default is this machine's, the same one settings:get fills in,
     // so the renderer never falls back to the shared "rig01".
+    const endpointMap = Object.fromEntries(Object.keys(ctx.config.POOLS).map((id) => [
+      id,
+      Object.fromEntries(Object.keys(ctx.config.POOLS[id].regions).map((region) => [region, ctx.config.endpointFor(region, id)])),
+    ]));
     expect(await ctx.invoke('config:get')).toEqual({
       pools: ctx.config.POOLS,
+      poolEndpoints: endpointMap,
       defaults: Object.assign({}, ctx.config.DEFAULTS, { worker: defaultWorker() }),
       platform: { minerSupported: true },
       cpu: { available: 8, auto: 7, reason: null, canMine: true, worker: true },

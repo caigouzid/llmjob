@@ -112,7 +112,7 @@ describe('PearlMiner — start', () => {
     const { m, sock, connect } = boot();
     m.start({ ...settings, endpoint: 'ssl://prl-us.kryptex.network:8048' });
     expect(connect).toHaveBeenCalledWith('prl-us.kryptex.network', 8048, true);
-    sock.emit('connect');
+    sock.emit('secureConnect');
     expect(JSON.parse(sock.written[0]).params).toMatchObject({ wallet: ADDR + '/rig01', worker: 'rig01' });
     m.stop();
   });

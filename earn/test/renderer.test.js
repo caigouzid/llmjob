@@ -97,6 +97,7 @@ function makeFullApi() {
     onNodeStatus: jest.fn((cb) => { cbs.node = cb; }),
     openNodeDashboard: jest.fn(),
     startMiner: jest.fn(),
+    saveSettings: jest.fn().mockResolvedValue(true),
     stopMiner: jest.fn(),
     retryLlm: jest.fn(),
     openExternal: jest.fn(),
@@ -189,24 +190,21 @@ describe('boot with the full bridge', () => {
     await boot({ api });
     expect($('addr-input').value).toBe(ADDR);
     expect($('set-worker').value).toBe('w1');
-    // One menu for pool and server: a group per pool, headed by its fees, with
-    // its servers under it, each the flag and the place.
-    const opts = Array.from($('set-pool').options).map((o) => o.value);
-    expect(opts).toEqual(['herominers:us2', 'herominers:eu1', 'kryptex:us', 'kryptex:eu']);
-    expect(Array.from($('set-pool').querySelectorAll('optgroup')).map((g) => g.label))
-      .toEqual(['HeroMiners · fees 0% Pearl, 0.9% Monero', 'Kryptex · fees 3% Pearl, 1% Monero']);
-    expect($('set-pool').options[0].textContent).toBe('US Dallas');
-    // A screen reader reads an option without its group, so each names its pool.
-    expect($('set-pool').options[0].getAttribute('aria-label')).toBe('HeroMiners, Dallas');
+    // The preset servers are suggestions in the editable address box.
+    const opts = Array.from($('pool-endpoints').options).map((o) => o.value);
+    expect(opts).toEqual([
+      'us2.pearl.herominers.com:1200', 'eu1.pearl.herominers.com:1200',
+      'prl-us.kryptex.network:7048', 'prl-eu.kryptex.network:7048',
+    ]);
+    expect($('pool-endpoints').options[0].label).toBe('HeroMiners · Dallas · fees 0% Pearl, 0.9% Monero');
     // The saved region stands. Detection used to replace it on every launch,
     // and the next START saved the replacement.
-    expect($('set-pool').value).toBe('herominers:us2');
+    expect($('set-pool').value).toBe('us2.pearl.herominers.com:1200');
     // The pool's name in front of the server, with room made for it.
     expect($('pool-name').textContent).toBe('HeroMiners · ');
     // That name is hidden from screen readers, so the select's own name has it.
     expect($('set-pool').getAttribute('aria-label')).toBe('Pool: HeroMiners');
     expect($('set-pool').style.getPropertyValue('--pool-ch')).toBe('13');
-    expect($('set-pool').style.getPropertyValue('--pool-ch-max')).toBe('13');
     expect(api.detectRegion).not.toHaveBeenCalled();
     expect($('device-label').textContent).toBe('RTX 4090');
     expect($('balance').textContent).toBe('1,234.568');
@@ -245,31 +243,30 @@ describe('boot with the full bridge', () => {
     const { api } = makeFullApi();
     api.getSettings.mockResolvedValue({ address: ADDR, worker: 'w1', region: 'eu', regionSaved: true, pool: 'kryptex' });
     await boot({ api });
-    expect($('set-pool').value).toBe('kryptex:eu');
+    expect($('set-pool').value).toBe('prl-eu.kryptex.network:7048');
     expect($('pool-name').textContent).toBe('Kryptex · ');
     expect($('set-pool').getAttribute('aria-label')).toBe('Pool: Kryptex');
     // The longer name's room goes on the right, so the menu keeps its width.
-    expect(['--pool-ch', '--pool-ch-max'].map((v) => $('set-pool').style.getPropertyValue(v))).toEqual(['10', '13']);
+    expect($('set-pool').style.getPropertyValue('--pool-ch')).toBe('10');
     expect(api.getBalance).toHaveBeenCalledWith(ADDR, 'kryptex');
     expect($('balance').textContent).toBe('1,234.568');
 
     const pick = (value) => {
-      $('set-pool').value = value;
-      $('set-pool').dispatchEvent(new window.Event('change', { bubbles: true }));
+      setInput($('set-pool'), value);
     };
     let pay;
     api.getBalance.mockImplementationOnce(() => new Promise((r) => { pay = r; }));
-    pick('herominers:eu1');
+    pick('eu1.pearl.herominers.com:1200');
     expect(api.getBalance).toHaveBeenLastCalledWith(ADDR, 'herominers');
     expect($('balance').textContent).toBe('—');
     expect($('pool-name').textContent).toBe('HeroMiners · ');
     expect($('set-pool').getAttribute('aria-label')).toBe('Pool: HeroMiners');
-    pick('kryptex:eu');
+    pick('prl-eu.kryptex.network:7048');
     pay({ earned: 99, usd: 1 });
     await flush();
     expect($('balance').textContent).toBe('1,234.568');
     const reads = api.getBalance.mock.calls.length;
-    pick('kryptex:us');
+    pick('prl-us.kryptex.network:7048');
     expect(api.getBalance).toHaveBeenCalledTimes(reads);
     expect($('balance').textContent).toBe('1,234.568');
 
@@ -280,13 +277,77 @@ describe('boot with the full bridge', () => {
     expect($('set-pool').disabled).toBe(false);
   });
 
+  it('accepts and persists a custom TLS pool address as it is typed', async () => {
+    const { api } = makeFullApi();
+    await boot({ api });
+    setInput($('set-pool'), '  stratum+ssl://pool.example:4444  ');
+    expect($('pool-name').textContent).toBe('Custom · ');
+    expect($('set-pool').getAttribute('aria-label')).toBe('Pool: custom');
+    jest.advanceTimersByTime(400);
+    expect(api.saveSettings).toHaveBeenLastCalledWith({
+      endpoint: 'ssl://pool.example:4444', pool: 'herominers', region: 'us2', worker: 'w1',
+    });
+    click($('btn-start'));
+    expect(api.startMiner).toHaveBeenLastCalledWith(expect.objectContaining({
+      endpoint: 'ssl://pool.example:4444', pool: 'herominers', region: 'us2',
+    }));
+  });
+
+  it('keeps a known pool name and balance for its TLS port', async () => {
+    const { api } = makeFullApi();
+    await boot({ api });
+    api.getBalance.mockClear();
+    setInput($('set-pool'), 'stratum+ssl://us2.pearl.herominers.com:4443');
+    expect($('pool-name').textContent).toBe('HeroMiners · ');
+    expect(api.getBalance).not.toHaveBeenCalled(); // the same pool's balance stands
+    jest.advanceTimersByTime(400);
+    expect(api.saveSettings).toHaveBeenLastCalledWith(expect.objectContaining({ endpoint: 'ssl://us2.pearl.herominers.com:4443' }));
+    click($('btn-start'));
+    expect(api.startMiner).toHaveBeenLastCalledWith(expect.objectContaining({ endpoint: 'ssl://us2.pearl.herominers.com:4443', pool: 'herominers' }));
+  });
+
+  it('reloads a saved custom pool endpoint instead of the region default', async () => {
+    const { api } = makeFullApi();
+    api.getSettings.mockResolvedValue({
+      address: ADDR, worker: 'w1', region: 'eu1', regionSaved: true, pool: 'herominers',
+      endpoint: 'stratum+ssl://pool.example:4444',
+    });
+    await boot({ api });
+    expect($('set-pool').value).toBe('stratum+ssl://pool.example:4444');
+    expect($('pool-name').textContent).toBe('Custom · ');
+    expect(api.detectRegion).not.toHaveBeenCalled();
+    click($('btn-start'));
+    expect(api.startMiner).toHaveBeenLastCalledWith(expect.objectContaining({ endpoint: 'ssl://pool.example:4444' }));
+  });
+
+  it('does not overwrite the saved pool endpoint while an edit is not a host and port', async () => {
+    const { api } = makeFullApi();
+    await boot({ api });
+    api.saveSettings.mockClear();
+    setInput($('set-pool'), 'stratum+ssl://https://herominers.com');
+    jest.advanceTimersByTime(400);
+    expect(api.saveSettings).not.toHaveBeenCalled();
+  });
+
+  it('keeps the saved endpoint when START is pressed with an invalid edit in the box', async () => {
+    const { api } = makeFullApi();
+    await boot({ api });
+    setInput($('set-pool'), 'stratum+ssl://pool.example:4444');
+    jest.advanceTimersByTime(400);
+    expect(api.saveSettings).toHaveBeenLastCalledWith(expect.objectContaining({ endpoint: 'ssl://pool.example:4444' }));
+    setInput($('set-pool'), 'stratum+ssl://https://herominers.com');
+    jest.advanceTimersByTime(400);
+    click($('btn-start'));
+    expect(api.startMiner).toHaveBeenLastCalledWith(expect.objectContaining({ endpoint: 'ssl://pool.example:4444' }));
+  });
+
   // A fresh install has no region of its own yet, so it takes the nearest.
   it('picks the nearest region only when none was saved', async () => {
     const { api } = makeFullApi();
     api.getSettings.mockResolvedValue({ address: ADDR, worker: 'w1', region: 'us2', regionSaved: false });
     await boot({ api });
     expect(api.detectRegion).toHaveBeenCalledTimes(1);
-    expect($('set-pool').value).toBe('herominers:eu1');
+    expect($('set-pool').value).toBe('eu1.pearl.herominers.com:1200');
   });
 
   // Detection measures HeroMiners' servers, so it leaves a Kryptex pick alone.
@@ -295,7 +356,7 @@ describe('boot with the full bridge', () => {
     api.getSettings.mockResolvedValue({ address: ADDR, worker: 'w1', region: 'us', regionSaved: false, pool: 'kryptex' });
     await boot({ api });
     expect(api.detectRegion).toHaveBeenCalledTimes(1);
-    expect($('set-pool').value).toBe('kryptex:us');
+    expect($('set-pool').value).toBe('prl-us.kryptex.network:7048');
   });
 
   // A cleared Worker box falls back to this machine's name, which the box shows
@@ -603,7 +664,7 @@ describe('boot with the full bridge', () => {
     click(document.querySelector('[data-mode="auto"]'));
     click($('btn-start'));
     expect(api.startMiner).toHaveBeenCalledWith({
-      address: ADDR, worker: 'w1', region: 'us2', mode: 'auto', mdlAddress: '', shareLlm: false,
+      endpoint: '', address: ADDR, worker: 'w1', region: 'us2', mode: 'auto', mdlAddress: '', shareLlm: false,
       cpuMining: false, xmrAddress: '', cpuThreads: 0, pool: 'herominers',
     });
     expect($('addr-static').hidden).toBe(false);
@@ -693,7 +754,7 @@ describe('boot with the full bridge', () => {
     // No mode falls back to 'auto', the default everywhere else. It used to be
     // 'mining', a run without the LLM that nobody chose.
     expect(api.startMiner).toHaveBeenLastCalledWith({
-      address: ADDR, worker: 'this-rig', region: 'us2', mode: 'auto', mdlAddress: '', shareLlm: false,
+      endpoint: '', address: ADDR, worker: 'this-rig', region: 'us2', mode: 'auto', mdlAddress: '', shareLlm: false,
       cpuMining: false, xmrAddress: '', cpuThreads: 0, pool: 'herominers',
     });
     // A new run forgets the last run's card, so an engine that names none (an
@@ -1188,9 +1249,9 @@ describe('partial bridge (fallback settings, missing action methods)', () => {
     expect($('addr-input').value).toBe('');
     // No config, so no machine name to fall back to; main fills the default.
     expect($('set-worker').value).toBe('');
-    expect($('set-pool').options).toHaveLength(0);
+    expect($('pool-endpoints').options).toHaveLength(0);
     // No pools from main, so no pool name to give.
-    expect($('set-pool').getAttribute('aria-label')).toBe('Pool');
+    expect($('set-pool').getAttribute('aria-label')).toBe('Pool: custom');
     // A falsy stored mode falls back to DEFAULT_MODE, not to mining-only:
     // mining-only switches the LLM off silently, which reads as "the LLM is
     // broken" with nothing in the logs to say otherwise.
@@ -1255,7 +1316,7 @@ describe('partial bridge (fallback settings, missing action methods)', () => {
 describe('no bridge at all', () => {
   it('boots and stays interactive with window.llmjob missing', async () => {
     await boot({ noApi: true });
-    expect($('set-pool').options).toHaveLength(0);
+    expect($('pool-endpoints').options).toHaveLength(0);
     expect($('chat-suggestions').children).toHaveLength(3);
     expect($('mode-hint').textContent).toMatch(/Balances mining/); // default auto
     expect($('device-label').textContent).toBe('GPU · auto-detect');
@@ -2058,17 +2119,15 @@ describe('CPU mining', () => {
       },
     });
     await boot({ api });
-    expect($('set-pool').value).toBe('kryptex:eu');
+    expect($('set-pool').value).toBe('prl-eu.kryptex.network:7048');
     expect(api.getXmrBalance).toHaveBeenCalledWith(XMR_ADDR, 'kryptex');
     expect($('xmr-balance').textContent).toBe('0.0125');
     let pay;
     api.getXmrBalance.mockImplementationOnce(() => new Promise((r) => { pay = r; }));
-    $('set-pool').value = 'herominers:us2';
-    change($('set-pool'));
+    setInput($('set-pool'), 'us2.pearl.herominers.com:1200');
     expect(api.getXmrBalance).toHaveBeenLastCalledWith(XMR_ADDR, 'herominers');
     expect($('xmr-balance').textContent).toBe('0.0000');
-    $('set-pool').value = 'kryptex:eu';
-    change($('set-pool'));
+    setInput($('set-pool'), 'prl-eu.kryptex.network:7048');
     pay({ earned: 7 });
     await flush();
     expect($('xmr-balance').textContent).toBe('0.0125');

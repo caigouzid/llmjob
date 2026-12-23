@@ -122,7 +122,7 @@ describe('start', () => {
     const h = setup();
     h.engine.start(Object.assign({}, SETTINGS, { endpoint: 'ssl://xmr-us.kryptex.network:8029' }));
     expect(h.engine.connect).toHaveBeenCalledWith('xmr-us.kryptex.network', 8029, true);
-    h.sock().emit('connect');
+    h.sock().emit('secureConnect');
     expect(h.sock().written[0].params).toMatchObject({ login: ADDRESS + '/rig01', pass: 'rig01', rigid: 'rig01' });
   });
 

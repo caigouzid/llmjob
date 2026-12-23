@@ -961,11 +961,11 @@ describe('mining', () => {
     m.PearlEngine.instances[0].opts.connect('pool.example', 8048, true);
     // The pool's name goes in the handshake (SNI), so a host with more than one
     // certificate can pick the right one.
-    expect(secure).toHaveBeenCalledWith({ port: 8048, host: 'pool.example', lookup: expect.any(Function), servername: 'pool.example' });
+    expect(secure).toHaveBeenCalledWith({ port: 8048, host: 'pool.example', lookup: expect.any(Function), rejectUnauthorized: false, servername: 'pool.example' });
     expect(m.net.connect).not.toHaveBeenCalled();
     // Node refuses an IP address as the name, so a pool typed by address sends none.
     m.PearlEngine.instances[0].opts.connect('203.0.113.7', 8048, true);
-    expect(secure).toHaveBeenLastCalledWith({ port: 8048, host: '203.0.113.7', lookup: expect.any(Function) });
+    expect(secure).toHaveBeenLastCalledWith({ port: 8048, host: '203.0.113.7', lookup: expect.any(Function), rejectUnauthorized: false });
     secure.mockRestore();
     m.PearlEngine.instances[0].emit('stopped', 0);
     await p;
