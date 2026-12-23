@@ -5,6 +5,7 @@ const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('llmjob', {
   getSettings: () => ipcRenderer.invoke('settings:get'),
+  saveSettings: (patch) => ipcRenderer.invoke('settings:save', patch),
   getConfig: () => ipcRenderer.invoke('config:get'),
   detectGpu: () => ipcRenderer.invoke('gpu:detect'),
   detectRegion: () => ipcRenderer.invoke('region:detect'),

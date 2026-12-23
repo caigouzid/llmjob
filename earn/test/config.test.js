@@ -172,8 +172,9 @@ describe('normalizeEndpoint / resolveEndpoint', () => {
   test('resolveEndpoint prefers a cleaned override, else the region', () => {
     expect(resolveEndpoint({ endpoint: 'stratum+tcp://us.pearl.herominers.com:1200', region: 'de' }))
       .toBe('us.pearl.herominers.com:1200');
-    // A blank override must not win — that would point the miner at nothing.
+    // A blank or portless override must not win — that would point the miner at nothing.
     expect(resolveEndpoint({ endpoint: '   ', region: 'de' })).toBe(REGIONS.de.endpoint);
+    expect(resolveEndpoint({ endpoint: 'stratum+ssl://pool.example', region: 'de' })).toBe(REGIONS.de.endpoint);
     expect(resolveEndpoint({ region: 'de' })).toBe(REGIONS.de.endpoint);
     expect(resolveEndpoint({})).toBe(REGIONS[DEFAULTS.region].endpoint);
     expect(resolveEndpoint()).toBe(REGIONS[DEFAULTS.region].endpoint);
@@ -201,9 +202,9 @@ describe('normalizeEndpoint / resolveEndpoint', () => {
 
 describe('migrateRegion', () => {
   // Every 0.3.x install has an AlphaPool region in its settings file and none of
-  // them exist now. Handing one to the Settings <select> leaves it BLANK rather
-  // than erroring, and the renderer's own fallback then rewrote the choice —
-  // so an upgrading rig changed continent without being told.
+  // them exist now. Without a mapping the saved region names no server the pool
+  // has, and the renderer's own fallback once rewrote the choice — so an
+  // upgrading rig changed continent without being told.
   test('every legacy id maps to a region that exists', () => {
     for (const [old, now] of Object.entries(LEGACY_REGIONS)) {
       expect(REGIONS[now]).toBeDefined();

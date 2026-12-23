@@ -389,7 +389,7 @@ class XmrEngine extends EventEmitter {
     this.buf = '';
     this.lastRx = this.now();
     this.lastJobRx = this.lastRx;
-    sock.on('connect', () => {
+    sock.on(this.tls ? 'secureConnect' : 'connect', () => {
       this._log('info', 'connecting to ' + this.host + ':' + this.port + ' · worker ' + (this.settings.worker || 'x'));
       sock.write(stratum.encode(stratum.buildLogin({
         address: this.settings.address, worker: this.settings.worker, agent: this.agent, host: this.host,

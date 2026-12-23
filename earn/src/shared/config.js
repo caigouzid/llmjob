@@ -597,21 +597,20 @@ function hostPort(raw) {
   return (p.tls ? TLS_PREFIX : '') + p.host + ':' + p.port;
 }
 
-// The endpoint to mine against: a normalised override if there is one, else the
+// The endpoint to mine against: a validated host:port override if there is one, else the
 // region's on the chosen pool. One function so the argument vector and the
 // "connecting to …" log line can never disagree about where the rig is
 // actually pointed.
 function resolveEndpoint(settings) {
   const s = settings || {};
-  return normalizeEndpoint(s.endpoint) || endpointFor(s.region || DEFAULTS.region, s.pool);
+  return hostPort(s.endpoint) || endpointFor(s.region || DEFAULTS.region, s.pool);
 }
 
 // Where a saved AlphaPool region should land now that the pool is HeroMiners.
 //
 // Every 0.3.x install has one of these in its settings file, and none of them
-// exist any more. Without a mapping the Settings dropdown is handed a value
-// with no matching <option>, which leaves a <select> BLANK rather than
-// erroring — and the renderer's own fallback then quietly rewrote the choice to
+// exist any more. Without a mapping the saved region names no server the pool
+// has, and the renderer's own fallback once quietly rewrote the choice to
 // whatever the default was. An upgrading rig would move continent without being
 // told.
 //

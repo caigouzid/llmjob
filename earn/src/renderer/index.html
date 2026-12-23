@@ -192,15 +192,15 @@
     <p id="mode-hint" class="settings-note">Balances mining and the local LLM from free VRAM.</p>
 
     <div class="settings-section">Connection</div>
-    <!-- One pool and server for both coins. Each pool is an option group with
-         its servers under it. A <select> shows only the option's own text, so
-         the pool's name is drawn in front of the server. -->
+    <!-- One pool address for Pearl, editable as text with the pool's servers
+         as suggestions. The pool's name is drawn in front of the address. -->
     <div class="conn-grid pool-grid">
       <div class="conn-field">
         <div class="fk">Pool</div>
         <div class="pool-pick">
           <span id="pool-name" class="pool-name" aria-hidden="true"></span>
-          <select id="set-pool" class="rv-input" aria-label="Pool"></select>
+          <input id="set-pool" class="rv-input" type="text" list="pool-endpoints" aria-label="Pool" spellcheck="false" autocomplete="off" placeholder="host:port or stratum+ssl://host:port" />
+          <datalist id="pool-endpoints"></datalist>
         </div>
       </div>
       <div class="conn-field">

@@ -1703,7 +1703,7 @@ class PearlMiner extends EventEmitter {
     connectTimer.unref();
     sock.on('close', () => clearTimeout(connectTimer));
 
-    sock.on('connect', () => {
+    sock.on(this.poolTls ? 'secureConnect' : 'connect', () => {
       clearTimeout(connectTimer);
       this.emit('log', { level: 'info', line: 'connecting to ' + host + ':' + port + ' · worker ' + worker });
       sock.write(encode(buildAuthorize(wallet, worker, host, { agent: this.agent, gzip: this.askGzip })));

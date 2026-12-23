@@ -46,12 +46,13 @@ function minerDeps({ version, nodeDir, storeDir, fs, settingsLog, lookupLog }) {
     return lookupFn;
   };
   // `secure`: the pool address was typed ssl://, so the pool's TLS port. The
-  // socket verifies the pool's certificate against its name, and the engines
+  // socket does not refuse a pool certificate chain it cannot verify (the pool
+  // endpoint, not a certificate authority, is what the user chose), and the engines
   // use it as they do a plain one: what they write waits for the handshake.
   // The TLS socket names the pool (SNI), so a host that serves more than one
   // name can pick its certificate. Node refuses an IP address as the name.
   const connect = (host, port, secure) => (secure
-    ? tls.connect(Object.assign({ port, host, lookup: poolLookup() }, net.isIP(host) ? {} : { servername: host }))
+    ? tls.connect(Object.assign({ port, host, lookup: poolLookup(), rejectUnauthorized: false }, net.isIP(host) ? {} : { servername: host }))
     : net.connect({ port, host, lookup: poolLookup() }));
   // The pool took the login, so this address is one that worked.
   const rememberAddress = (engine) => engine.on('authorized', (e) => poolLookup().worked(e.host, e.address, e.family));

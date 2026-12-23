@@ -32,7 +32,7 @@ const { initStats, applyEvent, snapshot, offPool } = require('../shared/miningSt
 const { minerDeps } = require('../shared/minerDeps');
 const {
   DEFAULTS, POOLS, NETWORK, ECON, ECON_API, LLM, NODE,
-  resolveEndpoint, liveRegion, poolId, feeShare,
+  resolveEndpoint, endpointFor, liveRegion, poolId, feeShare,
 } = require('../shared/config');
 const { defaultWorker } = require('../shared/worker');
 const { kryptexAccountNote } = require('../shared/address');
@@ -694,7 +694,17 @@ share({
 let startMiningOnLaunch = ctx.hiddenLaunch;
 
 // The renderer gets a pool and region that EXIST. A saved AlphaPool id would
-// otherwise reach a <select> with no matching option, which blanks it silently.
+// otherwise name no preset endpoint and read as a custom pool address.
+ipcMain.handle('settings:save', (_e, patch) => {
+  const p = patch || {};
+  const clean = {};
+  for (const key of ['endpoint', 'pool', 'region', 'worker']) {
+    if (typeof p[key] === 'string') clean[key] = p[key].trim();
+  }
+  if (p.endpoint === null) clean.endpoint = '';
+  persistSettings(Object.assign({}, loadSettings(), clean));
+  return true;
+});
 ipcMain.handle('settings:get', () => {
   const saved = loadSettings();
   const s = withLiveRegion(Object.assign(
@@ -737,8 +747,14 @@ ipcMain.handle('config:get', () => {
   // install has the worker that does it.
   const plan = cpu.plan(0);
   return {
-    // Each pool with its servers, for the Settings pool menu.
+    // Each pool with its servers, for the Settings pool suggestions.
     pools: POOLS,
+    // Each server's Pearl endpoint, so Settings can offer them in an editable
+    // pool-address box rather than hiding the address behind a server id.
+    poolEndpoints: Object.fromEntries(Object.keys(POOLS).map((id) => [
+      id,
+      Object.fromEntries(Object.keys(POOLS[id].regions).map((region) => [region, endpointFor(region, id)])),
+    ])),
     // The worker default is this machine's, as settings:get fills it, so a
     // Worker box cleared in Settings falls back to it rather than to "rig01".
     defaults: Object.assign({}, DEFAULTS, { worker: defaultWorker() }),
