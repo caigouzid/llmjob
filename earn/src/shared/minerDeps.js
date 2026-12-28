@@ -5,7 +5,7 @@
 // reads. main.js and earn-cli.js each wired these by hand before.
 //
 // `version`    this client's version; the pool login's agent string is
-//              'llmjob-earn/' + version, for both coins.
+//              'mvss/' + version, for both coins.
 // `nodeDir()`  the folder node.json is in (nodeStore.nodePath()). The pool
 //              cache (pool-addresses.json) is kept there by both shells, so the
 //              desktop app and the CLI on one machine share it.
@@ -33,7 +33,7 @@ const { shapeFileStore } = require('./shapePick');
 const { readSettings, writeSettings } = require('./settingsStore');
 
 function minerDeps({ version, nodeDir, storeDir, fs, settingsLog, lookupLog }) {
-  const agent = 'llmjob-earn/' + version;
+  const agent = 'mvss/' + version;
 
   // How the pool's name becomes an address: the system lookup, then fallbacks
   // when it fails (shared/poolLookup). Made once, for both miners: the cache is

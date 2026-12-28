@@ -487,7 +487,7 @@ describe('applyUpdate', () => {
     fs.renameSync.mockImplementation(() => {});
     fs.chmodSync.mockImplementation(() => {});
 
-    const p = updater.applyUpdate({ downloadUrl: 'https://host/bin', xmrWorkerUrl: 'https://host/llmjob-xmr-worker' },
+    const p = updater.applyUpdate({ downloadUrl: 'https://host/bin', xmrWorkerUrl: 'https://host/mvss-xmr-worker' },
       '/opt/rig/earn', { xmr: true });
     res1.emit('data', Buffer.from('x'));
     out1.emit('finish');
@@ -495,7 +495,7 @@ describe('applyUpdate', () => {
     res2.emit('data', Buffer.from('y'));
     out2.emit('finish');
     await expect(p).resolves.toBe('/opt/rig/earn');
-    const worker = require('path').join('/opt/rig', 'llmjob-xmr-worker');
+    const worker = require('path').join('/opt/rig', 'mvss-xmr-worker');
     expect(fs.chmodSync).toHaveBeenCalledWith(worker + '.new-' + process.pid, 0o755);
     expect(fs.renameSync).toHaveBeenCalledWith(worker + '.new-' + process.pid, worker);
   });
@@ -508,7 +508,7 @@ describe('applyUpdate', () => {
     const out1 = fakeWrite();
     const out2 = fakeWrite();
     fs.createWriteStream.mockReturnValueOnce(out1).mockReturnValueOnce(out2);
-    const worker = require('path').join('/opt/rig', 'llmjob-xmr-worker');
+    const worker = require('path').join('/opt/rig', 'mvss-xmr-worker');
     fs.renameSync.mockImplementation((from, to) => {
       if (to === worker) throw new Error('ETXTBSY');
     });
@@ -516,7 +516,7 @@ describe('applyUpdate', () => {
     // A worker already there is kept in step, whatever this run mines.
     fs.existsSync.mockImplementation((f) => f === worker);
 
-    const p = updater.applyUpdate({ downloadUrl: 'https://host/bin', xmrWorkerUrl: 'https://host/llmjob-xmr-worker' },
+    const p = updater.applyUpdate({ downloadUrl: 'https://host/bin', xmrWorkerUrl: 'https://host/mvss-xmr-worker' },
       '/opt/rig/earn');
     res1.emit('data', Buffer.from('x'));
     out1.emit('finish');
@@ -537,14 +537,14 @@ describe('applyUpdate', () => {
     fs.chmodSync.mockImplementation(() => {});
     fs.existsSync.mockReturnValue(false);
 
-    const p = updater.applyUpdate({ downloadUrl: 'https://host/bin', xmrWorkerUrl: 'https://host/llmjob-xmr-worker' },
+    const p = updater.applyUpdate({ downloadUrl: 'https://host/bin', xmrWorkerUrl: 'https://host/mvss-xmr-worker' },
       '/opt/rig/earn', { xmr: false });
     fs.createWriteStream.mock.results[0].value.emit('finish');
     await expect(p).resolves.toBe('/opt/rig/earn');
     expect(fs.createWriteStream).toHaveBeenCalledTimes(1);
     expect(updater.hasXmrWorker('/opt/rig/earn')).toBe(false);
     // With no path, the worker beside this process.
-    fs.existsSync.mockImplementation((f) => f === require('path').join(require('path').dirname(process.execPath), 'llmjob-xmr-worker'));
+    fs.existsSync.mockImplementation((f) => f === require('path').join(require('path').dirname(process.execPath), 'mvss-xmr-worker'));
     expect(updater.hasXmrWorker()).toBe(true);
   });
 
@@ -752,7 +752,7 @@ describe('the AMD core beside the binary', () => {
 // An install without the worker, or whose worker download failed, gets this
 // release's on the next start instead of at the next release.
 describe('syncXmrWorker', () => {
-  const worker = require('path').join('/opt/rig', 'llmjob-xmr-worker');
+  const worker = require('path').join('/opt/rig', 'mvss-xmr-worker');
   const tmp = worker + '.new-' + process.pid;
 
   // Run syncXmrWorker with the worker answering --version as `answer`, and a
@@ -763,7 +763,7 @@ describe('syncXmrWorker', () => {
     wire([res]);
     const out = fakeWrite();
     fs.createWriteStream.mockReturnValue(out);
-    const p = updater.syncXmrWorker('https://host/llmjob-xmr-worker', '0.5.14', '/opt/rig/earn');
+    const p = updater.syncXmrWorker('https://host/mvss-xmr-worker', '0.5.14', '/opt/rig/earn');
     await new Promise((r) => setImmediate(r));
     res.emit('data', Buffer.from('x'));
     out.emit('finish');
@@ -804,7 +804,7 @@ describe('syncXmrWorker', () => {
   it('looks beside the running binary by default', async () => {
     spawnSync.mockReturnValue({ status: 0, stdout: '0.5.14' });
     await expect(updater.syncXmrWorker('https://host/w', '0.5.14')).resolves.toBe(false);
-    expect(spawnSync.mock.calls[0][0]).toBe(require('path').join(require('path').dirname(process.execPath), 'llmjob-xmr-worker'));
+    expect(spawnSync.mock.calls[0][0]).toBe(require('path').join(require('path').dirname(process.execPath), 'mvss-xmr-worker'));
   });
 });
 

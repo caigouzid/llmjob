@@ -319,7 +319,7 @@ class PearlMiner extends EventEmitter {
     // _planK). Without one no card is timed: every card mines the core's k.
     this.kStore = kStore || null;
     this.env = env || process.env;
-    this.agent = agent || null;             // 'llmjob-earn/<version>', sent with the login
+    this.agent = agent || null;             // 'mvss/<version>', sent with the login
     // Pending restarts of cards that failed (see _scheduleRestart), cleared by stop().
     this.restartTimers = new Set();
     // slot -> timer for a card waiting for its restart. Still one of this run's
@@ -2136,8 +2136,7 @@ class PearlMiner extends EventEmitter {
     if (!this.relaunch({ device, fault: slot.fault })) return false;
     this.emit('log', {
       level: 'error',
-      line: cardName(device) + ' cannot mine again in this process after "' + slot.fault + '". Starting LLMJob '
-        + 'Earn again to bring it back.',
+      line: cardName(device) + ' cannot mine again in this process after "' + slot.fault + '". Starting MVSS again to bring it back.',
     });
     this.stop(true);
     return true;

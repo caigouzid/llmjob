@@ -1,10 +1,10 @@
 {
-  "name": "llmjob-earn",
+  "name": "mvss",
   "version": "0.7.9",
-  "description": "LLMJob Earn",
+  "description": "MVSS",
   "main": "src/main/main.js",
   "bin": {
-    "llmjob-earn-cli": "src/cli/earn-cli.js"
+    "mvss-cli": "src/cli/earn-cli.js"
   },
   "scripts": {
     "start": "electron .",
@@ -39,8 +39,8 @@
     "postject": "^1.0.0-alpha.6"
   },
   "build": {
-    "appId": "com.llmjob.earn",
-    "productName": "LLMJob Earn",
+    "appId": "com.mvss.app",
+    "productName": "MVSS",
     "files": [
       "src/**/*",
       "package.json"
@@ -48,7 +48,7 @@
     "win": {
       "target": "nsis",
       "icon": "src/assets/icon.ico",
-      "artifactName": "LLMJob-Earn-Setup-${version}.${ext}",
+      "artifactName": "MVSS-Setup-${version}.${ext}",
       "extraResources": [
         {
           "from": "vendor/llm-runtime",
@@ -66,8 +66,8 @@
             "pearl_rot_sm86.cubin",
             "pearl_rot_sm120.cubin",
             "pearl_rot_sm120w.cubin",
-            "llmjob-xmr-worker",
-            "llmjob-xmr-worker.exe",
+            "mvss-xmr-worker",
+            "mvss-xmr-worker.exe",
             "sycl/**"
           ]
         }
@@ -83,7 +83,7 @@
       "target": "AppImage",
       "icon": "src/assets/icon.png",
       "category": "Utility",
-      "artifactName": "LLMJob-Earn-${version}.${ext}",
+      "artifactName": "MVSS-${version}.${ext}",
       "extraResources": [
         {
           "from": "vendor/llm-runtime",
@@ -101,8 +101,8 @@
             "pearl_rot_sm86.cubin",
             "pearl_rot_sm120.cubin",
             "pearl_rot_sm120w.cubin",
-            "llmjob-xmr-worker",
-            "llmjob-xmr-worker.exe",
+            "mvss-xmr-worker",
+            "mvss-xmr-worker.exe",
             "sycl/**"
           ]
         }
@@ -120,7 +120,7 @@
       ],
       "icon": "src/assets/icon.png",
       "category": "public.app-category.utilities",
-      "artifactName": "LLMJob-Earn-${version}-${arch}.${ext}",
+      "artifactName": "MVSS-${version}-${arch}.${ext}",
       "identity": null
     },
     "publish": [

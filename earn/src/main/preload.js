@@ -3,7 +3,7 @@
 // Exposes a minimal, safe API to the renderer over the context bridge.
 const { contextBridge, ipcRenderer } = require('electron');
 
-contextBridge.exposeInMainWorld('llmjob', {
+contextBridge.exposeInMainWorld('mvss', {
   getSettings: () => ipcRenderer.invoke('settings:get'),
   saveSettings: (patch) => ipcRenderer.invoke('settings:save', patch),
   getConfig: () => ipcRenderer.invoke('config:get'),

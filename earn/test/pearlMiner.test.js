@@ -635,15 +635,15 @@ describe('PearlMiner — compressed share proofs', () => {
   afterEach(() => jest.useRealTimers());
 
   test('every login asks for them and names the miner, Kryptex\'s wallet/worker included', () => {
-    const r = rig({ agent: 'llmjob-earn/0.6.6' });
+    const r = rig({ agent: 'mvss/0.6.6' });
     r.sock().emit('connect');
-    expect(r.authorize().params).toEqual({ wallet: ADDR, worker: 'rig01', agent: 'llmjob-earn/0.6.6', type: 'v2' });
+    expect(r.authorize().params).toEqual({ wallet: ADDR, worker: 'rig01', agent: 'mvss/0.6.6', type: 'v2' });
     r.m.stop();
 
-    const kx = rig({ agent: 'llmjob-earn/0.6.6', endpoint: 'prl-us.kryptex.network:7048' });
+    const kx = rig({ agent: 'mvss/0.6.6', endpoint: 'prl-us.kryptex.network:7048' });
     kx.sock().emit('connect');
     expect(kx.authorize().params)
-      .toEqual({ wallet: ADDR + '/rig01', worker: 'rig01', agent: 'llmjob-earn/0.6.6', type: 'v2' });
+      .toEqual({ wallet: ADDR + '/rig01', worker: 'rig01', agent: 'mvss/0.6.6', type: 'v2' });
     kx.m.stop();
   });
 
@@ -1667,7 +1667,7 @@ describe('PearlMiner — a core that fails mid-run', () => {
       device: { index: 0, name: 'NVIDIA GeForce RTX 5090' }, fault: 'misaligned address',
     });
     expect(b.lines()).toContain('GPU 0 (NVIDIA GeForce RTX 5090) cannot mine again in this process after '
-      + '"misaligned address". Starting LLMJob Earn again to bring it back.');
+      + '"misaligned address". Starting MVSS again to bring it back.');
     expect(b.events.stopped).toEqual([{ failed: true }]);
     expect(b.m.isRunning()).toBe(false);
     // No more restarts in this process.

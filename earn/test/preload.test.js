@@ -17,8 +17,8 @@ beforeEach(() => {
   ipcRenderer.on.mockClear();
 });
 
-it('exposes the llmjob API on the context bridge', () => {
-  expect(bridgeName).toBe('llmjob');
+it('exposes the MVSS API on the context bridge', () => {
+  expect(bridgeName).toBe('mvss');
   expect(typeof api).toBe('object');
 });
 

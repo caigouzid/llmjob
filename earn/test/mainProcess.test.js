@@ -59,6 +59,7 @@ jest.mock('electron', () => {
       setLoginItemSettings: jest.fn(),
       getLoginItemSettings: jest.fn(() => ({ openAtLogin: false })),
       setAppUserModelId: jest.fn(),
+      setName: jest.fn(),
     },
     BrowserWindow: Object.assign(jest.fn(() => makeWindow()), {
       getAllWindows: jest.fn(() => []),
@@ -129,7 +130,7 @@ jest.mock('child_process', () => ({ spawn: jest.fn(), execFile: jest.fn() }));
 jest.mock('../src/main/logFile', () => ({
   makeLogFile: jest.fn(({ dir }) => ({
     dir,
-    file: dir + '/earn.log',
+    file: dir + '/mvss.log',
     write: jest.fn(),
     markMining: jest.fn(),
     clearMining: jest.fn(),
@@ -262,8 +263,8 @@ jest.mock('../src/main/xmrEngine', () => {
         this.settings = settings;
         if (XmrEngine.noWorker) {
           // As the real one: logged, then emitted.
-          this.emit('log', { level: 'error', line: 'cpu: there is no CPU miner (llmjob-xmr-worker) beside the app.' });
-          this.emit('error', new Error('there is no CPU miner (llmjob-xmr-worker) beside the app.'));
+          this.emit('log', { level: 'error', line: 'cpu: there is no CPU miner (mvss-xmr-worker) beside the app.' });
+          this.emit('error', new Error('there is no CPU miner (mvss-xmr-worker) beside the app.'));
           return false;
         }
         this.running = true;
@@ -286,7 +287,7 @@ jest.mock('../src/main/cpuFacts', () => ({
   readCpuFacts: jest.fn(() => ({ cpus: 8, quotaCpus: null, memoryBytes: 16 * 2 ** 30, l3Bytes: null })),
 }));
 jest.mock('../src/main/xmrWorker', () => ({
-  findWorker: jest.fn(() => '/app/resources/native/llmjob-xmr-worker'),
+  findWorker: jest.fn(() => '/app/resources/native/mvss-xmr-worker'),
   makeSpawnWorker: jest.fn(() => 'spawnWorker'),
 }));
 
@@ -537,6 +538,42 @@ afterEach(() => {
   Object.defineProperty(process, 'arch', REAL_ARCH);
 });
 
+// The MVSS rename keeps an existing install's small state files. Models and
+// logs stay behind; the settings, startup switches, node identity and learned
+// GPU answers do not.
+describe('the MVSS rename', () => {
+  it('names the Electron app MVSS', () => {
+    const ctx = loadMain();
+    expect(ctx.electron.app.setName).toHaveBeenCalledWith('MVSS');
+  });
+
+  it('carries the old userData state files forward without overwriting new ones', async () => {
+    const userData = '/tmp/userData';
+    const legacy = path.join(path.dirname(userData), 'llmjob-earn');
+    const present = new Set([
+      legacy,
+      path.join(legacy, 'settings.json'),
+      path.join(legacy, 'preferences.json'),
+      path.join(userData, 'preferences.json'),
+    ]);
+    const ctx = loadMain({
+      platform: 'win32',
+      before(c) {
+        c.fs.existsSync.mockImplementation((p) => present.has(p));
+      },
+    });
+    expect(ctx.fs.copyFileSync).toHaveBeenCalledWith(
+      path.join(legacy, 'settings.json'), path.join(userData, 'settings.json'));
+    expect(ctx.fs.copyFileSync).not.toHaveBeenCalledWith(
+      path.join(legacy, 'preferences.json'), path.join(userData, 'preferences.json'));
+    ctx.electron._fireReady();
+    await flush();
+    expect(ctx.electron.app.setLoginItemSettings)
+      .toHaveBeenCalledWith({ openAtLogin: false, name: 'com.llmjob.earn' });
+    ctx.fs.existsSync.mockImplementation(() => false);
+  });
+});
+
 // ── boot / window lifecycle ──────────────────────────────────────────────────
 
 // Log lines sent before the renderer subscribes wait for it (see send).
@@ -587,7 +624,7 @@ describe('the log on disk', () => {
     expect(ctx.electron.crashReporter.start).toHaveBeenCalledWith({ uploadToServer: false });
     ctx.electron._fireReady();
     await flush();
-    expect(log.write).toHaveBeenCalledWith('info', expect.stringMatching(/^LLMJob Earn 0\.0\.0-test on linux .*; log file: .*earn\.log$/));
+    expect(log.write).toHaveBeenCalledWith('info', expect.stringMatching(/^MVSS 0\.0\.0-test on linux .*; log file: .*mvss\.log$/));
     // Held back from the window (it isn't listening yet) but written to disk at once.
     ctx.updater._events.error(new Error('blip'));
     expect(log.write).toHaveBeenCalledWith(expect.any(String), expect.stringMatching(/blip/));
@@ -610,7 +647,7 @@ describe('the log on disk', () => {
     ctx.electron._fireReady();
     await flush();
     const lines = ctx.sent('miner:log').map((l) => l.line);
-    expect(lines.some((l) => /closed unexpectedly while mining \(mining since 2026-11-14T13:05:01\.123Z\)\. Its log is in .*earn\.log/.test(l))).toBe(true);
+    expect(lines.some((l) => /closed unexpectedly while mining \(mining since 2026-11-14T13:05:01\.123Z\)\. Its log is in .*mvss\.log/.test(l))).toBe(true);
     expect(ctx.electron.dialog.showMessageBox).toHaveBeenCalledWith(expect.objectContaining({ buttons: ['Open log folder', 'Close'] }));
     expect(ctx.electron.shell.openPath).toHaveBeenCalledWith(ctx.appLog().dir);
   });
@@ -1397,7 +1434,7 @@ describe('mining', () => {
     const ctx = await boot();
     ctx.emit('miner:start', { address: VALID_ADDR, mode: 'mining' });
     await flush();
-    expect(ctx.PearlEngine.instances[0].opts.agent).toBe('llmjob-earn/0.0.0-test');
+    expect(ctx.PearlEngine.instances[0].opts.agent).toBe('mvss/0.0.0-test');
   });
 
   // Every card mines, one core each, and the engine is told which cards.
@@ -4561,10 +4598,10 @@ describe('the tray and closing the window', () => {
     const ctx = await boot();
     const tray = ctx.electron._trays[0];
     expect(ctx.electron.Tray).toHaveBeenCalledTimes(1);
-    expect(tray.setToolTip).toHaveBeenCalledWith('LLMJob Earn');
+    expect(tray.setToolTip).toHaveBeenCalledWith('MVSS');
     const template = ctx.electron.Menu.buildFromTemplate.mock.calls
       .map((c) => c[0]).find((t) => t.some((i) => i.label === 'Quit'));
-    expect(template.map((i) => i.label || i.type)).toEqual(['Open LLMJob Earn', 'separator', 'Quit']);
+    expect(template.map((i) => i.label || i.type)).toEqual(['Open MVSS', 'separator', 'Quit']);
 
     const w = ctx.win();
     template[0].click();
@@ -4589,7 +4626,7 @@ describe('the tray and closing the window', () => {
     expect(e.preventDefault).toHaveBeenCalled();
     expect(w.hide).toHaveBeenCalledTimes(1);
     expect(ctx.electron.Notification).toHaveBeenCalledTimes(1);
-    expect(ctx.electron.Notification.mock.calls[0][0].title).toBe('LLMJob Earn is still running');
+    expect(ctx.electron.Notification.mock.calls[0][0].title).toBe('MVSS is still running');
     // Marked shown once the desktop shows it.
     expect(savedPrefs(ctx)).toBeNull();
     ctx.electron.Notification.mock.results[0].value._events.show();
@@ -4706,15 +4743,15 @@ describe('starting with the computer', () => {
   });
 
   it('on Linux, writes an autostart entry that runs the AppImage, and removes it', async () => {
-    process.env.APPIMAGE = '/home/u/Apps/LLMJob Earn.AppImage';
+    process.env.APPIMAGE = '/home/u/Apps/MVSS.AppImage';
     process.env.XDG_CONFIG_HOME = '/home/u/.cfg';
     const ctx = await boot({ isPackaged: true });
-    const file = path.join('/home/u/.cfg', 'autostart', 'llmjob-earn.desktop');
+    const file = path.join('/home/u/.cfg', 'autostart', 'mvss.desktop');
 
     expect((await ctx.invoke('prefs:set', { runAtStartup: true })).runAtStartup).toBe(true);
     expect(ctx.fs.mkdirSync).toHaveBeenCalledWith(path.dirname(file), { recursive: true });
     const write = ctx.fs.writeFileSync.mock.calls.find((c) => c[0] === file);
-    expect(write[1]).toContain('Exec="/home/u/Apps/LLMJob Earn.AppImage" --hidden');
+    expect(write[1]).toContain('Exec="/home/u/Apps/MVSS.AppImage" --hidden');
 
     ctx.fs.existsSync.mockImplementation((p) => p === file);
     expect((await ctx.invoke('prefs:set', { runAtStartup: false })).runAtStartup).toBe(false);
@@ -4726,7 +4763,7 @@ describe('starting with the computer', () => {
     delete process.env.XDG_CONFIG_HOME;
     const ctx = await boot({ isPackaged: true });
     expect((await ctx.invoke('prefs:set', { runAtStartup: true })).runAtStartup).toBe(false);
-    expect(ctx.fs.existsSync).toHaveBeenCalledWith(path.join(os.homedir(), '.config', 'autostart', 'llmjob-earn.desktop'));
+    expect(ctx.fs.existsSync).toHaveBeenCalledWith(path.join(os.homedir(), '.config', 'autostart', 'mvss.desktop'));
     expect(ctx.fs.unlinkSync).not.toHaveBeenCalled();
   });
 
@@ -4768,7 +4805,7 @@ describe('starting with the computer', () => {
   });
 
   describe('the Linux entry on start', () => {
-    const file = path.join('/home/u/.cfg', 'autostart', 'llmjob-earn.desktop');
+    const file = path.join('/home/u/.cfg', 'autostart', 'mvss.desktop');
     const autostart = require('../src/shared/autostart');
     // preferences.json says the switch is on; the entry holds `onDisk`, or is
     // missing when that is null.
@@ -4783,20 +4820,20 @@ describe('starting with the computer', () => {
     };
     const written = (ctx) => ctx.fs.writeFileSync.mock.calls.filter((c) => c[0] === file).map((c) => c[1]);
     beforeEach(() => {
-      process.env.APPIMAGE = '/home/u/LLMJob-Earn-0.5.15.AppImage';
+      process.env.APPIMAGE = '/home/u/MVSS-0.5.15.AppImage';
       process.env.XDG_CONFIG_HOME = '/home/u/.cfg';
     });
 
     it('follows an AppImage an update renamed, keeping the desktop\'s own switch for it', async () => {
-      const old = autostart.linuxDesktopEntry('/home/u/LLMJob-Earn-0.5.14.AppImage') + 'Hidden=true\n';
+      const old = autostart.linuxDesktopEntry('/home/u/MVSS-0.5.14.AppImage') + 'Hidden=true\n';
       const ctx = await boot({ isPackaged: true, before: onDisk(old) });
       const [entry] = written(ctx);
-      expect(entry).toContain('Exec="/home/u/LLMJob-Earn-0.5.15.AppImage" --hidden');
+      expect(entry).toContain('Exec="/home/u/MVSS-0.5.15.AppImage" --hidden');
       expect(entry).toContain('Hidden=true');
     });
 
     it('leaves an entry that already points here alone, and writes a missing one', async () => {
-      const current = autostart.linuxDesktopEntry('/home/u/LLMJob-Earn-0.5.15.AppImage');
+      const current = autostart.linuxDesktopEntry('/home/u/MVSS-0.5.15.AppImage');
       expect(written(await boot({ isPackaged: true, before: onDisk(current) }))).toEqual([]);
       expect(written(await boot({ isPackaged: true, before: onDisk(null) }))).toEqual([current]);
     });
@@ -4821,9 +4858,9 @@ describe('starting with the computer', () => {
     // The update moves the AppImage to a new name and deletes this one. After an
     // install on quit, the next start may be the login itself.
     it('follows the AppImage when an update renames it', async () => {
-      const ctx = await boot({ isPackaged: true, before: onDisk(autostart.linuxDesktopEntry('/home/u/LLMJob-Earn-0.5.15.AppImage')) });
-      ctx.updater._events['appimage-filename-updated']('/home/u/LLMJob-Earn-0.5.16.AppImage');
-      expect(written(ctx).pop()).toContain('Exec="/home/u/LLMJob-Earn-0.5.16.AppImage" --hidden');
+      const ctx = await boot({ isPackaged: true, before: onDisk(autostart.linuxDesktopEntry('/home/u/MVSS-0.5.15.AppImage')) });
+      ctx.updater._events['appimage-filename-updated']('/home/u/MVSS-0.5.16.AppImage');
+      expect(written(ctx).pop()).toContain('Exec="/home/u/MVSS-0.5.16.AppImage" --hidden');
     });
   });
 });
@@ -5385,7 +5422,7 @@ describe('macOS in the background', () => {
   // can't tell it was started at login. A LaunchAgent can.
   it('starts with the computer through a LaunchAgent that starts it hidden', async () => {
     const ctx = await boot({ platform: 'darwin', isPackaged: true });
-    const file = path.join(os.homedir(), 'Library', 'LaunchAgents', 'com.llmjob.earn.plist');
+    const file = path.join(os.homedir(), 'Library', 'LaunchAgents', 'com.mvss.app.plist');
     expect((await ctx.invoke('prefs:set', { runAtStartup: true })).runAtStartup).toBe(true);
     const plist = ctx.fs.writeFileSync.mock.calls.find((c) => c[0] === file)[1];
     expect(plist).toContain('<string>--hidden</string>');
@@ -5397,7 +5434,7 @@ describe('macOS in the background', () => {
   });
 
   it('rewrites the LaunchAgent on start only when the app has moved', async () => {
-    const file = path.join(os.homedir(), 'Library', 'LaunchAgents', 'com.llmjob.earn.plist');
+    const file = path.join(os.homedir(), 'Library', 'LaunchAgents', 'com.mvss.app.plist');
     const current = require('../src/shared/autostart').macLaunchAgent(process.execPath);
     for (const [onDisk, rewritten] of [[current, false], [current.replace('<string>--hidden', '<string>/old/app</string>\n    <string>--hidden'), true]]) {
       const ctx = await boot({
@@ -5483,7 +5520,7 @@ describe('starting again for a card whose CUDA state is lost', () => {
     }
     const lines = ctx.sent('miner:log').map((l) => l.line);
     // Three new starts in an hour, then the fourth is reported as before.
-    expect(lines.filter((l) => /Starting LLMJob Earn again/.test(l))).toHaveLength(3);
+    expect(lines.filter((l) => /Starting MVSS again/.test(l))).toHaveLength(3);
     expect(lines.filter((l) => /could not start mining: HIP stopped/.test(l))).toHaveLength(1);
     expect(ctx.electron.app.relaunch).toHaveBeenCalledTimes(3);
   });
@@ -5907,7 +5944,7 @@ describe('CPU mining (Monero)', () => {
     const cpu = ctx.XmrEngine.instances[0];
     expect(ctx.xmrWorker.findWorker).toHaveBeenCalledWith(expect.objectContaining({ resourcesPath: '/app/resources' }));
     expect(cpu.opts).toMatchObject({
-      workerPath: '/app/resources/native/llmjob-xmr-worker', spawnWorker: 'spawnWorker', agent: 'llmjob-earn/0.0.0-test',
+      workerPath: '/app/resources/native/mvss-xmr-worker', spawnWorker: 'spawnWorker', agent: 'mvss/0.0.0-test',
     });
     expect(cpu.start).toHaveBeenCalledWith({
       address: XMR_ADDR, worker: 'w1', endpoint: 'sg.monero.herominers.com:1111', threads: 7,
@@ -5993,9 +6030,9 @@ describe('CPU mining (Monero)', () => {
     const ctx = await boot();
     ctx.XmrEngine.noWorker = true;
     await start(ctx, { cpuMining: true, xmrAddress: XMR_ADDR });
-    expect(logs(ctx).filter((l) => l === 'cpu: there is no CPU miner (llmjob-xmr-worker) beside the app.')).toHaveLength(1);
+    expect(logs(ctx).filter((l) => l === 'cpu: there is no CPU miner (mvss-xmr-worker) beside the app.')).toHaveLength(1);
     expect(ctx.sent('cpu:stats').slice(-1)[0]).toMatchObject({
-      state: 'stopped', error: 'there is no CPU miner (llmjob-xmr-worker) beside the app.',
+      state: 'stopped', error: 'there is no CPU miner (mvss-xmr-worker) beside the app.',
     });
     ctx.emit('miner:stop');
     expect(ctx.sent('miner:stopped')).toHaveLength(1);

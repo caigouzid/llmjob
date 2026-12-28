@@ -1,19 +1,19 @@
 #!/bin/bash
-# Install the llmjob-earn unit and the gpu-dashboard script.
+# Install the mvss unit and the gpu-dashboard script.
 #
 #   sudo ./install.sh
 #
-# Reverse with ./uninstall.sh. Requires /etc/default/llmjob-earn to exist —
-# copy llmjob-earn.default.example and edit it first.
+# Reverse with ./uninstall.sh. Requires /etc/default/mvss to exist —
+# copy mvss.default.example and edit it first.
 set -euo pipefail
 D="$(cd "$(dirname "$0")" && pwd)"
-ENV_FILE=/etc/default/llmjob-earn
-UNIT=llmjob-earn.service
+ENV_FILE=/etc/default/mvss
+UNIT=mvss.service
 
 [ "$(id -u)" -eq 0 ] || { echo "run me with sudo" >&2; exit 1; }
 
 if [ ! -f "$ENV_FILE" ]; then
-  echo "missing $ENV_FILE — copy llmjob-earn.default.example there and edit it first" >&2
+  echo "missing $ENV_FILE — copy mvss.default.example there and edit it first" >&2
   exit 1
 fi
 # A unit that starts without an address just fails in a loop, so say so here.
@@ -39,7 +39,7 @@ RUN_USER="${SUDO_USER:-root}"
 RUN_HOME="$(getent passwd "$RUN_USER" | cut -d: -f6)"
 [ -n "$RUN_HOME" ] || RUN_HOME=/
 sed -e "s|__EARN_USER__|$RUN_USER|" -e "s|__EARN_HOME__|$RUN_HOME|" \
-  "$D/llmjob-earn.service" > "/etc/systemd/system/$UNIT"
+  "$D/mvss.service" > "/etc/systemd/system/$UNIT"
 chmod 0644 "/etc/systemd/system/$UNIT"
 echo "unit will run as $RUN_USER" 
 install -m 0755 "$D/gpu-dashboard" /usr/local/bin/gpu-dashboard

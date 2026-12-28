@@ -295,21 +295,21 @@ describe('every package carries it beside the core', () => {
     const up = publish.indexOf('gh release upload "v$VERSION" dist/pearl_rot_sm89.cubin --clobber');
     expect(up).toBeGreaterThan(0);
     // Before the binary, as the cores are: a rig that updates mid-upload must not pair a new binary with an old fold.
-    expect(up).toBeLessThan(publish.indexOf('gh release upload "v$VERSION" dist/llmjob-earn-cli-linux'));
+    expect(up).toBeLessThan(publish.indexOf('gh release upload "v$VERSION" dist/mvss-cli-linux'));
     // A release without one drops a stale copy, since the self-updater removes a rig's copy then.
     expect(publish).toContain('gh release delete-asset "v$VERSION" pearl_rot_sm89.cubin --yes');
     const up86 = publish.indexOf('gh release upload "v$VERSION" dist/pearl_rot_sm86.cubin --clobber');
     expect(up86).toBeGreaterThan(0);
-    expect(up86).toBeLessThan(publish.indexOf('gh release upload "v$VERSION" dist/llmjob-earn-cli-linux'));
+    expect(up86).toBeLessThan(publish.indexOf('gh release upload "v$VERSION" dist/mvss-cli-linux'));
     expect(publish).toContain('gh release delete-asset "v$VERSION" pearl_rot_sm86.cubin --yes');
     const up120 = publish.indexOf('gh release upload "v$VERSION" dist/pearl_rot_sm120.cubin --clobber');
     expect(up120).toBeGreaterThan(0);
-    expect(up120).toBeLessThan(publish.indexOf('gh release upload "v$VERSION" dist/llmjob-earn-cli-linux'));
+    expect(up120).toBeLessThan(publish.indexOf('gh release upload "v$VERSION" dist/mvss-cli-linux'));
     expect(publish).toContain('gh release delete-asset "v$VERSION" pearl_rot_sm120.cubin --yes');
     expect(MINER_BUILD).toContain('if [ -f vendor/native/pearl_rot_sm120.cubin ]; then');
     const up120w = publish.indexOf('gh release upload "v$VERSION" dist/pearl_rot_sm120w.cubin --clobber');
     expect(up120w).toBeGreaterThan(0);
-    expect(up120w).toBeLessThan(publish.indexOf('gh release upload "v$VERSION" dist/llmjob-earn-cli-linux'));
+    expect(up120w).toBeLessThan(publish.indexOf('gh release upload "v$VERSION" dist/mvss-cli-linux'));
     expect(publish).toContain('gh release delete-asset "v$VERSION" pearl_rot_sm120w.cubin --yes');
     expect(MINER_BUILD).toContain('if [ -f vendor/native/pearl_rot_sm120w.cubin ]; then');
   });

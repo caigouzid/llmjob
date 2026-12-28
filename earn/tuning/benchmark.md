@@ -10916,7 +10916,7 @@ same fold should run well above the B50's clock.
 ### Arc Pro B50, 15 November: 2D block loads and a pipelined k-step, +6.6% (`goal/b50b`)
 
 Same card, VM and build as above (open-source DPC++ 7.2.0 `--jit`, driver 26.40.40196.8). The miner
-(llmjob-earn-intel) was stopped for each session and started again after it. Rates are `pearl_sycl_check
+(mvss-intel) was stopped for each session and started again after it. Rates are `pearl_sycl_check
 --bench` at the mainnet m and n, constant fill (what mines), 16 or 20 s a run, builds taking turns; clock is xe's
 `act_freq`, power the hwmon energy counter, temperature the package sensor, each the mean of the run after its
 first 3 s, read every second (the script stopped a run at 90 C; none came near). Every row sits at the 73 W cap.

@@ -51,7 +51,7 @@ for lib in "${LIBS[@]}"; do
 done
 
 cat > "$out/NOTICE.txt" <<'EOF'
-The libraries in this folder are the ROCm 7.2.0 HIP runtime LLMJob Earn's AMD core loads, from
+The libraries in this folder are the ROCm 7.2.0 HIP runtime MVSS's AMD core loads, from
 unmodified binary packages, so a HiveOS rig needn't install ROCm. A ROCm in /opt/rocm/lib is
 used instead when the rig has one.
 

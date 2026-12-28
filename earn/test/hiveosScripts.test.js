@@ -16,7 +16,7 @@ const { spawn, spawnSync } = require('child_process');
 const { parseCliArgs } = require('../src/shared/cliArgs');
 
 const PKG = path.join(__dirname, '..', 'hiveos');
-const STATS_PATH = '/run/hive/llmjob-earn-stats.json';
+const STATS_PATH = '/run/hive/mvss-stats.json';
 const ADDR = 'prl1pql8r6m4z9x7v2k0t3whu8e2snd4p6c';
 const MDL = 'mdl1pql8r6m4z9x7v2k0t3whu8e2snd4p6c';
 
@@ -38,7 +38,7 @@ let pkg;
 let bin;
 beforeEach(() => {
   tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'hiveos-'));
-  pkg = path.join(tmp, 'llmjob-earn');
+  pkg = path.join(tmp, 'mvss');
   bin = path.join(tmp, 'bin');
   fs.mkdirSync(pkg);
   fs.mkdirSync(bin);
@@ -47,8 +47,8 @@ beforeEach(() => {
     fs.chmodSync(path.join(pkg, f), 0o755);
   }
   const manifest = fs.readFileSync(path.join(PKG, 'h-manifest.conf'), 'utf8')
-    .replace(/^CUSTOM_CONFIG_FILENAME=.*$/m, 'CUSTOM_CONFIG_FILENAME=' + path.join(tmp, 'llmjob-earn.conf'))
-    .replace(/^CUSTOM_LOG_BASENAME=.*$/m, 'CUSTOM_LOG_BASENAME=' + path.join(tmp, 'log', 'llmjob-earn'));
+    .replace(/^CUSTOM_CONFIG_FILENAME=.*$/m, 'CUSTOM_CONFIG_FILENAME=' + path.join(tmp, 'mvss.conf'))
+    .replace(/^CUSTOM_LOG_BASENAME=.*$/m, 'CUSTOM_LOG_BASENAME=' + path.join(tmp, 'log', 'mvss'));
   fs.writeFileSync(path.join(pkg, 'h-manifest.conf'), manifest);
   for (const tool of ['gpu-stats', 'nvidia-smi', 'nvtool', 'gpu-detect']) {
     fs.writeFileSync(path.join(bin, tool),
@@ -79,7 +79,7 @@ function env(vars) {
 // line it wrote (null if none) and what the CLI makes of it.
 function config(vars) {
   const r = spawnSync('bash', ['-c', 'source "$1/h-config.sh"', '_', pkg], Object.assign({ env: env(vars) }, SYNC));
-  const conf = path.join(tmp, 'llmjob-earn.conf');
+  const conf = path.join(tmp, 'mvss.conf');
   const line = fs.existsSync(conf) ? fs.readFileSync(conf, 'utf8').trim() : null;
   const parsed = line == null ? null : parseCliArgs(line.split(/\s+/));
   return { status: r.status, out: r.stdout + r.stderr, line, parsed };
@@ -528,7 +528,7 @@ suite('h-stats.sh', () => {
 // while that subshell ran (the test sends it as soon as "started" is logged)
 // sometimes lost the shutdown lines, so the test failed now and then in CI.
 function fakeCli() {
-  fs.writeFileSync(path.join(pkg, 'llmjob-earn-cli-linux'), [
+  fs.writeFileSync(path.join(pkg, 'mvss-cli-linux'), [
     '#!/usr/bin/env bash',
     'trap \'echo "stopping"; sleep 0.3; echo "released clocks"; echo "stopped"; exit 0\' INT',
     'echo "started $*"',
@@ -537,7 +537,7 @@ function fakeCli() {
 }
 
 function logText() {
-  const f = path.join(tmp, 'log', 'llmjob-earn.log');
+  const f = path.join(tmp, 'log', 'mvss.log');
   return fs.existsSync(f) ? fs.readFileSync(f, 'utf8') : '';
 }
 
@@ -572,7 +572,7 @@ async function runAndStop() {
 suite('h-run.sh', () => {
   test('passes the config line to the CLI, and keeps its shutdown lines on Ctrl+C', async () => {
     fakeCli();
-    fs.writeFileSync(path.join(tmp, 'llmjob-earn.conf'), '--address ' + ADDR + ' --worker=rig7\n');
+    fs.writeFileSync(path.join(tmp, 'mvss.conf'), '--address ' + ADDR + ' --worker=rig7\n');
     const end = await runAndStop();
     expect(end).toEqual({ code: 0, signal: null });
     expect(logText()).toBe('started --address ' + ADDR + ' --worker=rig7\nstopping\nreleased clocks\nstopped\n');
@@ -582,7 +582,7 @@ suite('h-run.sh', () => {
   // the one worth keeping.
   test('appends to the log rather than replacing it', async () => {
     fakeCli();
-    fs.writeFileSync(path.join(tmp, 'llmjob-earn.conf'), '--address ' + ADDR + '\n');
+    fs.writeFileSync(path.join(tmp, 'mvss.conf'), '--address ' + ADDR + '\n');
     await runAndStop();
     await runAndStop();
     expect(starts()).toBe(2);
@@ -668,13 +668,13 @@ suite('h-config.sh: Pool URL', () => {
 // ── h-run.sh: updates ───────────────────────────────────────────────────────
 // The CLI swaps a new package in and exits; HiveOS's loop then runs the new
 // h-run.sh. A new version is on trial (.update-trial) with the old one waiting
-// in llmjob-earn.prev, and h-run.sh puts the old one back when the new one ends
+// in mvss.prev, and h-run.sh puts the old one back when the new one ends
 // with an error.
 
 // A stand-in CLI that says whether it was told it runs under HiveOS, then exits
 // with `code`.
 function exitingCli(code) {
-  fs.writeFileSync(path.join(pkg, 'llmjob-earn-cli-linux'),
+  fs.writeFileSync(path.join(pkg, 'mvss-cli-linux'),
     '#!/usr/bin/env bash\necho "hiveos=$LLMJOB_HIVEOS args=$*"\nexit ' + code + '\n', { mode: 0o755 });
 }
 
@@ -691,7 +691,7 @@ suite('h-run.sh: updates', () => {
   const rolledBack = () => fs.existsSync(path.join(pkg, 'old-version'));
 
   beforeEach(() => {
-    fs.writeFileSync(path.join(tmp, 'llmjob-earn.conf'), '--address ' + ADDR + '\n');
+    fs.writeFileSync(path.join(tmp, 'mvss.conf'), '--address ' + ADDR + '\n');
     // HiveOS's message command, which posts to the dashboard.
     fs.writeFileSync(path.join(bin, 'message'), '#!/bin/sh\necho "$@" >> "' + messagesFile() + '"\n', { mode: 0o755 });
   });
@@ -724,7 +724,7 @@ suite('h-run.sh: updates', () => {
     // What the old CLI reads to stay off this version.
     expect(require('../src/shared/hiveos').isSkipped(skip, '0.7.0', Date.now())).toBe(true);
 
-    const text = 'LLMJob Earn v0.7.0 stopped with an error (exit code 75), so this rig went back to v0.6.9. '
+    const text = 'MVSS v0.7.0 stopped with an error (exit code 75), so this rig went back to v0.6.9. '
       + 'It tries v0.7.0 again in a day.';
     expect(logText()).toContain(text + '\n');
     expect(messages()).toBe('warning ' + text + '\n');
@@ -732,7 +732,7 @@ suite('h-run.sh: updates', () => {
 
   test('the argument line HiveOS wrote while the new version ran goes back with the old one', () => {
     // The real manifest keeps the argument line inside the package.
-    const inside = path.join(pkg, 'llmjob-earn.conf');
+    const inside = path.join(pkg, 'mvss.conf');
     const manifest = fs.readFileSync(path.join(pkg, 'h-manifest.conf'), 'utf8')
       .replace(/^CUSTOM_CONFIG_FILENAME=.*$/m, 'CUSTOM_CONFIG_FILENAME=' + inside);
     fs.writeFileSync(path.join(pkg, 'h-manifest.conf'), manifest);
@@ -749,7 +749,7 @@ suite('h-run.sh: updates', () => {
   // A version from before --hive-pool-url stops on it as an unknown option, and
   // HiveOS's loop would restart it for ever.
   test('a rollback to a version that does not know --hive-pool-url takes it off the argument line', () => {
-    const inside = path.join(pkg, 'llmjob-earn.conf');
+    const inside = path.join(pkg, 'mvss.conf');
     const manifest = fs.readFileSync(path.join(pkg, 'h-manifest.conf'), 'utf8')
       .replace(/^CUSTOM_CONFIG_FILENAME=.*$/m, 'CUSTOM_CONFIG_FILENAME=' + inside);
     fs.writeFileSync(path.join(pkg, 'h-manifest.conf'), manifest);
@@ -784,7 +784,7 @@ suite('h-run.sh: updates', () => {
   // Extra config is set in the CLI's environment instead of passed as a flag,
   // so a flight sheet can pick an Intel card's fold (PEARL_SYCL_FOLD).
   test('PEARL_ words of Extra config reach the CLI as environment, not arguments', () => {
-    fs.writeFileSync(path.join(pkg, 'llmjob-earn-cli-linux'), '#!/usr/bin/env bash\n'
+    fs.writeFileSync(path.join(pkg, 'mvss-cli-linux'), '#!/usr/bin/env bash\n'
       + 'echo "fold=$PEARL_SYCL_FOLD seqp=$PEARL_SYCL_SEQP args=$*"\nexit 0\n', { mode: 0o755 });
     const r = config({
       CUSTOM_TEMPLATE: ADDR, CUSTOM_USER_CONFIG: '--mode mining PEARL_SYCL_FOLD=xmx8r PEARL_SYCL_SEQP=0 --region de',
@@ -798,7 +798,7 @@ suite('h-run.sh: updates', () => {
   // An old version's h-run.sh would pass them to its CLI, which stops on an
   // unknown option, and HiveOS's loop would restart it for ever.
   test('a rollback to a version that does not set PEARL_ words takes them off the argument line', () => {
-    const inside = path.join(pkg, 'llmjob-earn.conf');
+    const inside = path.join(pkg, 'mvss.conf');
     const manifest = fs.readFileSync(path.join(pkg, 'h-manifest.conf'), 'utf8')
       .replace(/^CUSTOM_CONFIG_FILENAME=.*$/m, 'CUSTOM_CONFIG_FILENAME=' + inside);
     fs.writeFileSync(path.join(pkg, 'h-manifest.conf'), manifest);

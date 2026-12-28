@@ -1,4 +1,4 @@
-# LLMJob Earn (`earn`)
+# MVSS (`earn`)
 
 A desktop GUI that turns the excess compute on GPUs you already own into crypto.
 It mines Pearl (**PRL**) on the HeroMiners pool with its own CUDA mining core.
@@ -156,8 +156,8 @@ on the CLI, or with `PEARL_GPU_INDEX` in either app. The flag wins over the
 variable:
 
 ```bash
-llmjob-earn-cli --address prl1p… --gpu-index 0,2
-PEARL_GPU_INDEX=1 llmjob-earn-cli --address prl1p…
+mvss-cli --address prl1p… --gpu-index 0,2
+PEARL_GPU_INDEX=1 mvss-cli --address prl1p…
 ```
 
 A listed card that `nvidia-smi` doesn't show is skipped, and the log says so.
@@ -384,7 +384,7 @@ config on HiveOS), or `PEARL_CORE_VARIANT=amd` for either app. Asked for, it
 has no fallback:
 
 ```bash
-./llmjob-earn-cli --address prl1p… --core amd
+./mvss-cli --address prl1p… --core amd
 ```
 
 It has code for RDNA 2, 3 and 4 Radeon cards and, on Linux, CDNA Instinct cards
@@ -579,7 +579,7 @@ them with `sudo sysctl -w vm.nr_hugepages=1280`; without that it asks for
 transparent huge pages. On Windows they need the "Lock pages in memory" right
 (Local Security Policy, then sign out and back in).
 
-**How it works.** The hashing is `llmjob-xmr-worker`, our own small program
+**How it works.** The hashing is `mvss-xmr-worker`, our own small program
 around [tevador/RandomX](https://github.com/tevador/RandomX) (BSD-3-Clause),
 the library Monero itself uses ([`xmr-worker/`](xmr-worker)). The app runs it
 as a separate process, so if it crashes, or an antivirus removes it, CPU mining
@@ -633,7 +633,7 @@ other computers on the same network use it too.
   the model.
 - **When it runs:** only while the local LLM runs (Auto or LLM mode). The switch
   applies at once, with no restart. It's saved in `settings.json` as `shareLlm`.
-- **Firewall:** the first time, Windows may ask whether to let LLMJob Earn through
+- **Firewall:** the first time, Windows may ask whether to let MVSS through
   the firewall. Allow it on private networks.
 - **Port 8000 taken** (for example by the CLI on the same computer): the switch
   says so, and the app carries on without it.
@@ -713,13 +713,13 @@ Developer ID behind this project, and CI signs the bundle itself
 (`scripts/mac-adhoc-sign.mjs`) only because Apple silicon refuses to execute a
 binary with no signature at all. macOS will therefore block the first open:
 
-> "LLMJob Earn" can't be opened because Apple cannot check it for malicious software.
+> "MVSS" can't be opened because Apple cannot check it for malicious software.
 
 Allow it once in **System Settings → Privacy & Security → Open Anyway**, or from
 a terminal:
 
 ```bash
-xattr -dr com.apple.quarantine "/Applications/LLMJob Earn.app"
+xattr -dr com.apple.quarantine "/Applications/MVSS.app"
 ```
 
 For the same reason the app **does not auto-update on macOS**: Squirrel.Mac only
@@ -730,7 +730,7 @@ you install the new DMG over the old app.
 
 ## HiveOS (flight sheet)
 
-Each release ships a HiveOS custom-miner package, `llmjob-earn-<version>.tar.gz`:
+Each release ships a HiveOS custom-miner package, `mvss-<version>.tar.gz`:
 the headless CLI binary, its mining cores, and the hook scripts in `hiveos/`,
 packed by `scripts/build-hiveos.mjs` (`npm run dist:hiveos`). CI packs it from
 the same binary and cores it publishes on the release. Releases v0.5.0 to
@@ -753,9 +753,9 @@ from Hive Shell.
 Flight sheet: choose **Custom** as the miner, then Setup Miner Config. Four
 fields, and the rest stays blank:
 
-- **Miner name** → `llmjob-earn`.
+- **Miner name** → `mvss`.
 - **Installation URL** →
-  `https://github.com/super3/llmjob/releases/latest/download/llmjob-earn-hiveos.tar.gz`.
+  `https://github.com/super3/llmjob/releases/latest/download/mvss-hiveos.tar.gz`.
   The same URL for every version: the miner updates itself (below).
 - **Wallet and worker template** → your `prl1p…` address. The worker is then
   the rig's HiveOS name. `prl1p….rig1` names it yourself: everything after the
@@ -809,7 +809,7 @@ defaults. The ones that make sense on a rig:
   card, shares accepted. It has not been installed through a flight sheet on
   an Arc rig, so the hook scripts and HiveOS's stats are unproven there.
 
-`llmjob-earn-cli-linux --help` lists every flag. A flag the CLI doesn't have
+`mvss-cli-linux --help` lists every flag. A flag the CLI doesn't have
 makes it exit at once, HiveOS restarts it every few seconds, and the rig's page
 in HiveOS names the flag. Old examples such as `--difficulty` no longer exist.
 
@@ -818,24 +818,24 @@ Installation URL changes, and then reuses any archive of the same file name it
 already downloaded. So the miner does it: `h-run.sh` tells the CLI it runs under
 HiveOS (`LLMJOB_HIVEOS=1`), and the CLI checks for a new release when it starts
 and every 6 hours. When there is one, it downloads that release's
-`llmjob-earn-<version>.tar.gz`, unpacks it beside
-`/hive/miners/custom/llmjob-earn`, checks the new CLI runs, swaps the two
+`mvss-<version>.tar.gz`, unpacks it beside
+`/hive/miners/custom/mvss`, checks the new CLI runs, swaps the two
 folders and exits. HiveOS's miner loop starts the new `h-run.sh` 3 s later. Its
 installer leaves the new folder alone: the downloaded archive and the folder are
 both there, so it says "Already installed" (`src/cli/hiveos.js`).
 
 The new version is on trial until it hashes, and the old one waits in
-`llmjob-earn.prev`. If the new one exits with an error before then, or hasn't
+`mvss.prev`. If the new one exits with an error before then, or hasn't
 hashed in 10 minutes, `h-run.sh` puts the old folder back and the old version
 skips the new one for a day. A run that mines nothing on purpose (every GPU off,
 or `--mode llm`) passes its trial after 2 minutes. The HiveOS dashboard says
 when a rig updates or goes back.
 
-A rig installed from a versioned URL (`llmjob-earn-0.6.8.tar.gz` and earlier)
+A rig installed from a versioned URL (`mvss-0.6.8.tar.gz` and earlier)
 doesn't update itself: its `h-config.sh` turned updates off. Change its
 Installation URL once to the one above. A rig that already had that URL keeps
 its archive: run
-`/hive/miners/custom/custom-get https://github.com/super3/llmjob/releases/latest/download/llmjob-earn-hiveos.tar.gz -f`
+`/hive/miners/custom/custom-get https://github.com/super3/llmjob/releases/latest/download/mvss-hiveos.tar.gz -f`
 from Hive Shell, then `miner restart`.
 
 **Problems show on the rig's page in HiveOS**, through HiveOS's own `message`
@@ -894,7 +894,7 @@ if none answers) and the GPUs (`nvidia-smi`), and mines on every card.
 ```bash
 # from this earn/ directory
 node src/cli/earn-cli.js --address prl1pYOUR_ADDRESS
-# or, once installed (npm i -g / npx): llmjob-earn-cli --address prl1p…
+# or, once installed (npm i -g / npx): mvss-cli --address prl1p…
 npm run start:cli -- --address prl1pYOUR_ADDRESS   # via the package script
 ```
 
@@ -922,7 +922,7 @@ to opt out and keep the card purely on shares.
 When the LLM runs it spawns llama.cpp's `llama-server` and exposes an
 OpenAI-compatible endpoint at `http://127.0.0.1:8080/v1`. The small default model
 (`Gemma-4-E4B-it-Q4_K_M`, ~5 GB — ~4.5B *effective* params, so a low VRAM
-footprint) is a plain download cached under `~/.local/share/llmjob-earn/llm/`
+footprint) is a plain download cached under `~/.local/share/mvss/llm/`
 (the home is your user's own, even when a run sets `HOME` elsewhere;
 `--model-dir` or `LLMJOB_MODEL_DIR` picks another folder). Before downloading,
 Earn looks for the same file where the desktop app and other CLI runs keep
@@ -981,10 +981,10 @@ the app uses llama.cpp's own CUDA 13.3 build and its CUDA runtime zip. To skip t
 
 ```bash
 # mine and co-run the local LLM
-llmjob-earn-cli --address prl1p… --mode auto --llm-binary /opt/llama/llama-server
+mvss-cli --address prl1p… --mode auto --llm-binary /opt/llama/llama-server
 
 # LLM only — no mining, no payout address
-llmjob-earn-cli --mode llm --llm-binary /opt/llama/llama-server
+mvss-cli --mode llm --llm-binary /opt/llama/llama-server
 ```
 
 ### Connect to your LLMJob account (`connect`)
@@ -995,15 +995,15 @@ replacement for the old `install.sh` agent). Copy your pairing token from the
 dashboard, then:
 
 ```bash
-llmjob-earn-cli connect --token <pairing-token> [--name my-rig]
+mvss-cli connect --token <pairing-token> [--name my-rig]
 ```
 
-It creates an Ed25519 key under `~/.local/share/llmjob-earn/node.json` (only the
+It creates an Ed25519 key under `~/.local/share/mvss/node.json` (only the
 **public** key ever leaves the machine), self-registers with `POST /api/nodes/join`,
 then pings `POST /api/nodes/ping` every 5 minutes with a signed heartbeat + basic
 telemetry (GPU / VRAM) so the node stays online. It runs in the foreground (like
 the miner) — wrap it in systemd for an unattended rig. Once linked you can re-run
-`llmjob-earn-cli connect` with no token to resume pinging; point `--server` at a
+`mvss-cli connect` with no token to resume pinging; point `--server` at a
 self-hosted backend if needed. Once it says it is linked, you can stop it with
 Ctrl+C: the link is saved, and a run that serves the LLM pings on its own.
 
@@ -1035,9 +1035,9 @@ Real jobs keep a busy node's speed current without any test.
 ### Standalone binary + self-update
 
 CI packages the CLI into a **standalone single-file Linux executable**
-(`llmjob-earn-cli-linux`, built with [Node SEA](https://nodejs.org/api/single-executable-applications.html))
+(`mvss-cli-linux`, built with [Node SEA](https://nodejs.org/api/single-executable-applications.html))
 and attaches it to each GitHub Release, so a headless box can run it with **no
-Node install**. The mining cores and the CPU worker (`llmjob-xmr-worker`, used
+Node install**. The mining cores and the CPU worker (`mvss-xmr-worker`, used
 only with `--xmr-address`) are separate files on the same release, and the
 binary looks for them beside itself (`pearl_core_cu13.node` is used only on
 Blackwell cards, such as the RTX 50 series and RTX PRO Blackwell, with driver
@@ -1047,10 +1047,10 @@ when nvidia-smi lists no NVIDIA card; on a rig of Intel Arc cards, unpack
 
 ```bash
 base=https://github.com/super3/llmjob/releases/latest/download
-curl -L -o llmjob-earn-cli $base/llmjob-earn-cli-linux
-curl -L -O $base/pearl_core.node -O $base/pearl_core_cu13.node -O $base/llmjob-xmr-worker
-chmod +x llmjob-earn-cli llmjob-xmr-worker
-./llmjob-earn-cli --address prl1pYOUR_ADDRESS
+curl -L -o mvss-cli $base/mvss-cli-linux
+curl -L -O $base/pearl_core.node -O $base/pearl_core_cu13.node -O $base/mvss-xmr-worker
+chmod +x mvss-cli mvss-xmr-worker
+./mvss-cli --address prl1pYOUR_ADDRESS
 ```
 
 That binary **auto-updates itself**. On start it checks the GitHub "latest
@@ -1067,7 +1067,7 @@ on a rig that runs `--core amd` or already has one, and is paired like the
 12.8 core: a failed download of it leaves the old install as it was. A rig that
 runs `--core amd` without one fetches it on its next start. A release without
 an AMD core leaves the old one in place. The Intel core's folder, `sycl/`, is
-not updated yet: unpack the new release's archive over it. The CPU worker, `llmjob-xmr-worker`, updates with
+not updated yet: unpack the new release's archive over it. The CPU worker, `mvss-xmr-worker`, updates with
 it on a rig that mines Monero (`--xmr-address`) or already has one; a
 Pearl-only rig never gets it. On a Monero rig, a start that finds the worker
 missing, not executable or from another release also fetches this release's
@@ -1075,17 +1075,17 @@ copy, and `update` repairs one that is already there. Opt out per-run with
 `--no-update`, or update on demand without (re)starting a mine:
 
 ```bash
-./llmjob-earn-cli update      # check + self-replace if a newer release exists
+./mvss-cli update      # check + self-replace if a newer release exists
 ```
 
 Run from source (`node src/cli/earn-cli.js`) it doesn't replace anything — it
 just prints a notice when a newer release is available (update via git/npm).
-`npm run dist:cli` builds the binary locally into `dist/llmjob-earn-cli-linux`.
+`npm run dist:cli` builds the binary locally into `dist/mvss-cli-linux`.
 
 ```
-Usage: llmjob-earn-cli --address <prl1p…> [options]
-       llmjob-earn-cli connect --token <pairing-token>   Link this box to your LLMJob account
-       llmjob-earn-cli update                            Update the CLI to the latest release
+Usage: mvss-cli --address <prl1p…> [options]
+       mvss-cli connect --token <pairing-token>   Link this box to your LLMJob account
+       mvss-cli update                            Update the CLI to the latest release
 
   -a, --address <prl1p…>   Your Pearl payout address (not needed with --mode llm).
       --mode <mode>        auto (default) mines and serves a local LLM; mining
@@ -1139,7 +1139,7 @@ Usage: llmjob-earn-cli --address <prl1p…> [options]
       --llm-binary <path>  Use this llama-server instead of downloading one
       --llm-model <path>   Use this GGUF model instead of downloading the default
       --model-dir <path>   Folder for downloaded models (default: $LLMJOB_MODEL_DIR, else
-                           ~/.local/share/llmjob-earn/llm in your user's own home, even
+                           ~/.local/share/mvss/llm in your user's own home, even
                            when HOME points elsewhere)
       --llm-max-instances <n>  Cap how many llama-servers run (default: one per GPU that fits)
       --llm-port <port>    Pin the llama-server port (default: the first free port from 8080)
@@ -1159,7 +1159,7 @@ For unattended rigs, pin what the CLI would otherwise decide or fetch when it
 starts:
 
 ```bash
-llmjob-earn-cli --address prl1p… --mode mining --region de --no-update --no-report
+mvss-cli --address prl1p… --mode mining --region de --no-update --no-report
 ```
 
 - `--mode mining` mines only, so no model is downloaded.
@@ -1179,7 +1179,7 @@ unit:
 
 ```ini
 [Service]
-ExecStart=/opt/llmjob/llmjob-earn-cli --address prl1p… --mode mining --no-update
+ExecStart=/opt/llmjob/mvss-cli --address prl1p… --mode mining --no-update
 Restart=always
 ```
 
@@ -1208,10 +1208,10 @@ tie (native/probes/README.md). That one card is all that has been measured, so
 by default a 5090 tries the lock on its own rig and keeps it only if it pays.
 
 ```bash
-llmjob-earn-cli --address prl1p… --mode mining                        # RTX 5090: try 7001, keep it if faster
-llmjob-earn-cli --address prl1p… --mode mining --mine-mem-clock 7001  # any card: lock at 7001, no trial
-llmjob-earn-cli --address prl1p… --mode mining --mine-mem-clock 0     # leave the driver's clock
-llmjob-earn-cli --address prl1p… --mode mining --mine-mem-clock auto  # other cards too: try a lock, keep it if faster
+mvss-cli --address prl1p… --mode mining                        # RTX 5090: try 7001, keep it if faster
+mvss-cli --address prl1p… --mode mining --mine-mem-clock 7001  # any card: lock at 7001, no trial
+mvss-cli --address prl1p… --mode mining --mine-mem-clock 0     # leave the driver's clock
+mvss-cli --address prl1p… --mode mining --mine-mem-clock auto  # other cards too: try a lock, keep it if faster
 ```
 
 - **Tried by default on the RTX 5090.** A mining RTX 5090 tries a lock at
@@ -1252,7 +1252,7 @@ llmjob-earn-cli --address prl1p… --mode mining --mine-mem-clock auto  # other 
   slot is tried afresh; a second card of the same model in that slot is not
   told apart. It is the lifetime and the key the RTX 30 launch shapes use. The
   answers are in `mem-clock-trials.json`, beside `node.json` for the CLI
-  (`~/.local/share/llmjob-earn/`) and in the desktop app's data folder.
+  (`~/.local/share/mvss/`) and in the desktop app's data folder.
 - **To try a card again now,** after changing its power limit or its cooling,
   start mining once with `LLMJOB_MINE_MEM_CLOCK_RETRY=1` in the environment, in
   the CLI or the app, or delete `mem-clock-trials.json`. The new answer
@@ -1300,7 +1300,7 @@ llmjob-earn-cli --address prl1p… --mode mining --mine-mem-clock auto  # other 
   a requested lock or trial in a warning.
 
   ```
-  # visudo -f /etc/sudoers.d/llmjob-earn   (path from `command -v nvidia-smi`)
+  # visudo -f /etc/sudoers.d/mvss   (path from `command -v nvidia-smi`)
   miner ALL=(root) NOPASSWD: /usr/bin/nvidia-smi
   ```
 
@@ -1344,8 +1344,8 @@ would be rejected. So there is no offset to ask for by number. `auto` makes each
 card show what it can do:
 
 ```bash
-llmjob-earn-cli --address prl1p… --mode mining --mine-core-offset auto
-llmjob-earn-cli --address prl1p… --mode mining --mine-core-offset auto --mine-mem-clock auto
+mvss-cli --address prl1p… --mode mining --mine-core-offset auto
+mvss-cli --address prl1p… --mode mining --mine-core-offset auto --mine-mem-clock auto
 ```
 
 - **Which cards.** NVIDIA RTX 20, 30, 40 and 50 cards (told by compute
@@ -1421,7 +1421,7 @@ package install scripts, so Electron never downloads and `npm start` fails with
 
 The Pearl core (`pearl_core.node`) is not in git; it ships with releases, and
 without it Start logs "No Pearl core loaded". Either set `PEARL_CORE_PATH` to an
-installed release's copy (on Windows, `%LOCALAPPDATA%\Programs\LLMJob Earn\resources\native\pearl_core.node`; use a release
+installed release's copy (on Windows, `%LOCALAPPDATA%\Programs\MVSS\resources\native\pearl_core.node`; use a release
 of the same version as your source), or build it from `native/` (CUDA 12.8
 toolkit and the Visual Studio C++ tools) into `native/build/Release/`.
 
@@ -1435,9 +1435,9 @@ npm test           # jest — 100% coverage gate (see jest.config.js)
 ## Build (Windows + Linux + macOS)
 
 ```bash
-npm run dist:win     # electron-builder --win    → dist/LLMJob-Earn-Setup-<version>.exe (NSIS)
-npm run dist:linux   # electron-builder --linux  → dist/LLMJob-Earn-<version>.AppImage
-npm run dist:mac     # electron-builder --mac    → dist/LLMJob-Earn-<version>-arm64.dmg
+npm run dist:win     # electron-builder --win    → dist/MVSS-Setup-<version>.exe (NSIS)
+npm run dist:linux   # electron-builder --linux  → dist/MVSS-<version>.AppImage
+npm run dist:mac     # electron-builder --mac    → dist/MVSS-<version>-arm64.dmg
 ```
 
 Producing the Windows **installer** must happen on Windows (or Linux + Wine);

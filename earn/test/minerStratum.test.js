@@ -34,8 +34,8 @@ describe('buildAuthorize', () => {
   // type. The agent names this miner, as Kryptex's documented message does.
   test('asks for compressed proofs, and names the miner when given an agent', () => {
     expect(GZIP_TYPE).toBe('v2');
-    expect(buildAuthorize('prl1pabc', 'rig01', 'us.pearl.herominers.com', { agent: 'llmjob-earn/0.6.6' }).params)
-      .toEqual({ wallet: 'prl1pabc', worker: 'rig01', agent: 'llmjob-earn/0.6.6', type: 'v2' });
+    expect(buildAuthorize('prl1pabc', 'rig01', 'us.pearl.herominers.com', { agent: 'mvss/0.6.6' }).params)
+      .toEqual({ wallet: 'prl1pabc', worker: 'rig01', agent: 'mvss/0.6.6', type: 'v2' });
     // No agent: no agent key, rather than an empty one.
     expect(buildAuthorize('prl1pabc', 'rig01', 'us.pearl.herominers.com', { agent: '' }).params)
       .toEqual({ wallet: 'prl1pabc', worker: 'rig01', type: 'v2' });
@@ -46,17 +46,17 @@ describe('buildAuthorize', () => {
   test('gzip false leaves the type out', () => {
     expect(buildAuthorize('prl1pabc', 'rig01', 'us.pearl.herominers.com', { gzip: false }).params)
       .toEqual({ wallet: 'prl1pabc', worker: 'rig01' });
-    expect(buildAuthorize('prl1pabc', 'rig01', 'us.pearl.herominers.com', { agent: 'llmjob-earn/0.6.6', gzip: false }).params)
-      .toEqual({ wallet: 'prl1pabc', worker: 'rig01', agent: 'llmjob-earn/0.6.6' });
+    expect(buildAuthorize('prl1pabc', 'rig01', 'us.pearl.herominers.com', { agent: 'mvss/0.6.6', gzip: false }).params)
+      .toEqual({ wallet: 'prl1pabc', worker: 'rig01', agent: 'mvss/0.6.6' });
   });
 
   test('Kryptex gets wallet/worker, since it ignores the worker field', () => {
     expect(buildAuthorize('prl1pabc', 'kx-test', 'prl-us.kryptex.network').params)
       .toEqual({ wallet: 'prl1pabc/kx-test', worker: 'kx-test', type: 'v2' });
     // The slash is kept with the agent and with or without the type.
-    expect(encode(buildAuthorize('prl1pabc', 'kx-test', 'prl-us.kryptex.network', { agent: 'llmjob-earn/0.6.6' })))
+    expect(encode(buildAuthorize('prl1pabc', 'kx-test', 'prl-us.kryptex.network', { agent: 'mvss/0.6.6' })))
       .toBe('{"id":1,"method":"mining.authorize","params":{"wallet":"prl1pabc/kx-test","worker":"kx-test",'
-        + '"agent":"llmjob-earn/0.6.6","type":"v2"}}\n');
+        + '"agent":"mvss/0.6.6","type":"v2"}}\n');
     expect(buildAuthorize('prl1pabc', 'kx-test', 'prl-us.kryptex.network', { gzip: false }).params)
       .toEqual({ wallet: 'prl1pabc/kx-test', worker: 'kx-test' });
     expect(buildAuthorize('prl1pabc', 'rig', 'PRL.KRYPTEX.NETWORK').params.wallet).toBe('prl1pabc/rig');

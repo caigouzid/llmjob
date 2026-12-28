@@ -299,7 +299,7 @@ function applyDefaults(m) {
   m.selfUpdater.hasXmrWorker.mockReturnValue(true);
   m.selfUpdate.planUpdate.mockReturnValue({ updateAvailable: false, reason: 'up-to-date' });
   m.hive.isHiveos.mockReturnValue(false);
-  m.hive.packageDir.mockReturnValue('/hive/miners/custom/llmjob-earn');
+  m.hive.packageDir.mockReturnValue('/hive/miners/custom/mvss');
   m.hive.postMessage.mockReturnValue(true);
   m.hive.readTrial.mockReturnValue(null);
   m.hive.isSkipped.mockReturnValue(false);
@@ -308,7 +308,7 @@ function applyDefaults(m) {
   m.PearlEngine.startReturns = undefined;
   m.PearlEngine.startedCards = null;
   m.cpuFacts.readCpuFacts.mockReturnValue({ cpus: 16, quotaCpus: null, memoryBytes: 32 * 2 ** 30, l3Bytes: null });
-  m.xmrWorker.findWorker.mockReturnValue('/opt/llmjob-xmr-worker');
+  m.xmrWorker.findWorker.mockReturnValue('/opt/mvss-xmr-worker');
 }
 
 // Load a fresh earn-cli plus fresh instances of every mocked dependency.
@@ -401,7 +401,7 @@ describe('help, version and argument errors', () => {
   test('--help prints usage and exits 0', async () => {
     const m = load();
     await expect(m.run(['--help'])).resolves.toBe(0);
-    expect(allOut()).toContain('Usage: llmjob-earn-cli');
+    expect(allOut()).toContain('Usage: mvss-cli');
   });
 
   test('--version prints the package version and exits 0', async () => {
@@ -458,7 +458,7 @@ describe('update subcommand', () => {
     m.selfUpdater.syncXmrWorker.mockResolvedValue(true);
     await expect(m.run(['update'])).resolves.toBe(0);
     expect(m.selfUpdater.syncXmrWorker).toHaveBeenCalledWith('https://dl/w', pkg.version);
-    expect(allOut()).toContain('fetched llmjob-xmr-worker v' + pkg.version + ' (it was missing, would not run, or was from another release)');
+    expect(allOut()).toContain('fetched mvss-xmr-worker v' + pkg.version + ' (it was missing, would not run, or was from another release)');
 
     // One already in step says nothing; a failed fetch says why.
     const m2 = load();
@@ -467,7 +467,7 @@ describe('update subcommand', () => {
     m2.selfUpdate.planUpdate.mockReturnValue({ updateAvailable: false, reason: 'up-to-date', xmrWorkerUrl: 'https://dl/w' });
     m2.selfUpdater.syncXmrWorker.mockRejectedValue(new Error('HTTP 404'));
     await expect(m2.run(['update'])).resolves.toBe(0);
-    expect(allErr()).toContain('could not fetch llmjob-xmr-worker: HTTP 404');
+    expect(allErr()).toContain('could not fetch mvss-xmr-worker: HTTP 404');
 
     // From source there is no binary to put it beside.
     const m3 = load();
@@ -976,7 +976,7 @@ describe('mining', () => {
     const m = load();
     const p = m.run(['-a', ADDR, '--mode', 'mining', '--no-update']);
     await settle();
-    expect(m.PearlEngine.instances[0].opts.agent).toBe('llmjob-earn/' + pkg.version);
+    expect(m.PearlEngine.instances[0].opts.agent).toBe('mvss/' + pkg.version);
     m.PearlEngine.instances[0].emit('stopped', 0);
     await p;
   });
@@ -1330,7 +1330,7 @@ describe('CPU mining', () => {
     expect(allOut()).toContain('cpu:        15 of 16 CPUs  (auto)');
     expect(m.xmrWorker.findWorker).toHaveBeenCalledWith(expect.objectContaining({ execPath: process.execPath }));
     const cpu = m.XmrEngine.instances[0];
-    expect(cpu.opts).toMatchObject({ workerPath: '/opt/llmjob-xmr-worker', spawnWorker: 'spawnWorker', agent: 'llmjob-earn/' + pkg.version });
+    expect(cpu.opts).toMatchObject({ workerPath: '/opt/mvss-xmr-worker', spawnWorker: 'spawnWorker', agent: 'mvss/' + pkg.version });
     expect(cpu.start).toHaveBeenCalledWith({
       address: XMR_ADDR, worker: 'rig-host', endpoint: 'us.monero.herominers.com:1111', threads: 15, priority: null,
     });
@@ -1446,7 +1446,7 @@ describe('CPU mining', () => {
     m3.xmrWorker.findWorker.mockReturnValue(null);
     m3.run(['-a', ADDR, '--mode', 'mining', '--no-update', '--xmr-address', XMR_ADDR]);
     await settle();
-    expect(allErr()).toContain('cpu:        off: llmjob-xmr-worker is not beside the executable. Keep it from the release next to it, or set LLMJOB_XMR_WORKER=/path/to/llmjob-xmr-worker. From a source checkout, build it with earn/scripts/build-xmr-worker.sh.');
+    expect(allErr()).toContain('cpu:        off: mvss-xmr-worker is not beside the executable. Keep it from the release next to it, or set LLMJOB_XMR_WORKER=/path/to/mvss-xmr-worker. From a source checkout, build it with earn/scripts/build-xmr-worker.sh.');
     expect(m3.XmrEngine.instances).toHaveLength(0);
   });
 
@@ -3156,7 +3156,7 @@ describe('connect subcommand', () => {
     expect(allErr()).toContain('error: unknown option: --bogus');
     expect(allErr()).toContain('error: missing value for --token');
     expect(allErr()).toContain('error: missing value for --name');
-    expect(allErr()).toContain('usage: llmjob-earn-cli connect --token');
+    expect(allErr()).toContain('usage: mvss-cli connect --token');
   });
 
   test('without a token on an unlinked node it points at the dashboard', async () => {
@@ -4082,13 +4082,13 @@ describe('shutdown and startup edges the gate introduced', () => {
 // runs a new version on trial, and posts problems to the dashboard.
 describe('under HiveOS', () => {
   const { TRIAL_CHECK_MS } = require('../src/shared/hiveos');
-  const DIR = '/hive/miners/custom/llmjob-earn';
+  const DIR = '/hive/miners/custom/mvss';
   const UPDATE = {
     updateAvailable: true,
     reason: 'update-available',
     currentVersion: pkg.version,
     latestVersion: '9.9.9',
-    packageUrl: 'https://dl/llmjob-earn-9.9.9.tar.gz',
+    packageUrl: 'https://dl/mvss-9.9.9.tar.gz',
   };
   function hiveLoad() {
     const m = load();
@@ -4188,7 +4188,7 @@ describe('under HiveOS', () => {
     const m = hiveLoad();
     await expect(m.run(['--address', 'krx123', '--mode', 'mining'])).resolves.toBe(1);
     expect(allErr()).toContain('error: invalid Pearl address: krx123');
-    expect(m.hive.postMessage).toHaveBeenCalledWith('danger', 'LLMJob Earn can\'t start: krx123 is not a Pearl '
+    expect(m.hive.postMessage).toHaveBeenCalledWith('danger', 'MVSS can\'t start: krx123 is not a Pearl '
       + 'address. Put your prl1p… address in the flight sheet\'s wallet template.');
   });
 
@@ -4201,7 +4201,7 @@ describe('under HiveOS', () => {
     await expect(m.run(['--address', 'miner@example.com', '--mode', 'mining'])).resolves.toBe(1);
     expect(allErr()).toContain('error: invalid Pearl address: miner@example.com');
     expect(allErr()).toContain('error: Kryptex accounts can\'t be paid any more. Enter your own Pearl address (prl1p…).');
-    expect(m.hive.postMessage).toHaveBeenCalledWith('danger', 'LLMJob Earn can\'t start: Kryptex accounts can\'t be paid '
+    expect(m.hive.postMessage).toHaveBeenCalledWith('danger', 'MVSS can\'t start: Kryptex accounts can\'t be paid '
       + 'any more. Put your own Pearl address (prl1p…) in the flight sheet\'s wallet template.');
     expect(m.hive.confirmTrial).toHaveBeenCalledWith(DIR);
     expect(allErr()).toContain('the update from v0.7.7 to v' + pkg.version + ' stays: fix the wallet address in the flight sheet');
@@ -4303,7 +4303,7 @@ describe('under HiveOS', () => {
       return null;
     });
     await expect(m.run(['--address', ADDR, '--mode', 'mining', '--no-update'])).resolves.toBe(1);
-    expect(m.hive.postMessage).toHaveBeenCalledWith('danger', 'LLMJob Earn can\'t mine: this HiveOS image is too '
+    expect(m.hive.postMessage).toHaveBeenCalledWith('danger', 'MVSS can\'t mine: this HiveOS image is too '
       + 'old (the mining core needs GLIBC_2.34). Update the rig to the latest HiveOS image.');
 
     const m2 = hiveLoad();
@@ -4313,7 +4313,7 @@ describe('under HiveOS', () => {
   });
 
   test('Blackwell cards on an old driver are logged and posted', async () => {
-    const msg = 'LLMJob Earn: the RTX 50 or other Blackwell card at 02:00.0 needs NVIDIA driver 570 or newer, '
+    const msg = 'MVSS: the RTX 50 or other Blackwell card at 02:00.0 needs NVIDIA driver 570 or newer, '
       + 'and this rig has 550. Run nvidia-driver-update in Hive Shell.';
     const m = hiveLoad();
     m.hive.checkDriver.mockResolvedValue(msg);
@@ -4396,7 +4396,7 @@ describe('under HiveOS', () => {
     expect(m.hive.confirmTrial).toHaveBeenCalledWith(DIR);
     expect(clearInterval).toHaveBeenCalledWith(trial);
     expect(allOut()).toContain('the update from v0.6.9 to v' + pkg.version + ' is done');
-    expect(m.hive.postMessage).toHaveBeenCalledWith('success', 'LLMJob Earn updated to v' + pkg.version + ' from v0.6.9.');
+    expect(m.hive.postMessage).toHaveBeenCalledWith('success', 'MVSS updated to v' + pkg.version + ' from v0.6.9.');
     miner.emit('stopped', 0);
     await expect(p).resolves.toBe(0);
   });
@@ -4451,7 +4451,7 @@ describe('under HiveOS', () => {
     trial.fn();
     expect(m.hive.confirmTrial).toHaveBeenCalled();
     expect(allOut()).toContain('the update to v' + pkg.version + ' is done');
-    expect(m.hive.postMessage).toHaveBeenCalledWith('success', 'LLMJob Earn updated to v' + pkg.version + '.');
+    expect(m.hive.postMessage).toHaveBeenCalledWith('success', 'MVSS updated to v' + pkg.version + '.');
     fire('SIGINT');
     trial.fn(); // stopping: nothing
     await expect(p).resolves.toBe(0);

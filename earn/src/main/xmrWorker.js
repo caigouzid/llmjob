@@ -9,7 +9,7 @@ const path = require('path');
 // file to use instead, and a source checkout finds its own build. Nothing is
 // downloaded.
 
-const FILES = { win32: 'llmjob-xmr-worker.exe', linux: 'llmjob-xmr-worker' };
+const FILES = { win32: 'mvss-xmr-worker.exe', linux: 'mvss-xmr-worker' };
 
 function workerFile(platform) {
   return FILES[platform] || null;

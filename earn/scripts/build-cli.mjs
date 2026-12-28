@@ -17,7 +17,7 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const dist = join(root, 'dist');
 const bundle = join(dist, 'cli-bundle.cjs');
 const blob = join(dist, 'cli.blob');
-const out = process.argv[2] ? resolve(process.argv[2]) : join(dist, 'llmjob-earn-cli-linux');
+const out = process.argv[2] ? resolve(process.argv[2]) : join(dist, 'mvss-cli-linux');
 
 mkdirSync(dist, { recursive: true });
 
@@ -145,12 +145,12 @@ if (existsSync(join(sycl, 'pearl_core_sycl.node'))) {
 // beside the binary too: it is an executable of its own, run as a child
 // process. Optional: without it --xmr-address says the worker is missing, and
 // the GPU miner is unaffected.
-const xmrWorker = join(root, 'vendor', 'native', 'llmjob-xmr-worker');
+const xmrWorker = join(root, 'vendor', 'native', 'mvss-xmr-worker');
 if (existsSync(xmrWorker)) {
-  copyFileSync(xmrWorker, join(dist, 'llmjob-xmr-worker'));
-  chmodSync(join(dist, 'llmjob-xmr-worker'), 0o755);
-  process.stdout.write('staged llmjob-xmr-worker beside the CLI\n');
+  copyFileSync(xmrWorker, join(dist, 'mvss-xmr-worker'));
+  chmodSync(join(dist, 'mvss-xmr-worker'), 0o755);
+  process.stdout.write('staged mvss-xmr-worker beside the CLI\n');
 } else {
-  process.stdout.write('warning: no vendor/native/llmjob-xmr-worker — this CLI cannot mine Monero on the CPU\n');
+  process.stdout.write('warning: no vendor/native/mvss-xmr-worker — this CLI cannot mine Monero on the CPU\n');
 }
 process.stdout.write('built ' + out + '\n');

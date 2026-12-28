@@ -1,4 +1,4 @@
-// llmjob-xmr-worker: LLMJob Earn's Monero CPU miner.
+// mvss-xmr-worker: MVSS's Monero CPU miner.
 //
 // It hashes RandomX (tevador/RandomX, BSD-3-Clause) on the CPU and nothing
 // else. It knows nothing about pools or wallets. The app runs it as a child
@@ -813,7 +813,7 @@ static void quit() {
 
 static void usage() {
   fprintf(stderr,
-          "llmjob-xmr-worker %s: LLMJob Earn's RandomX CPU miner (talks JSON lines on stdin/stdout)\n"
+          "mvss-xmr-worker %s: MVSS's RandomX CPU miner (talks JSON lines on stdin/stdout)\n"
           "  --threads N        mining threads (default: usable CPUs - 1)\n"
           "  --init-threads N   threads that build the dataset (default: the mining threads)\n"
           "  --priority P       idle (default), low or normal\n"

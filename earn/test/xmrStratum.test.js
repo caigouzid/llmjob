@@ -12,18 +12,18 @@ describe('requests', () => {
   // The worker name goes in pass and rigid, never after the address: on
   // HeroMiners "." starts a payment ID.
   test('login carries the address, the worker name twice, the agent and the algorithms', () => {
-    const msg = s.buildLogin({ address: ' 87wTMj ', worker: 'rig01', agent: 'llmjob-earn/0.5.14' });
+    const msg = s.buildLogin({ address: ' 87wTMj ', worker: 'rig01', agent: 'mvss/0.5.14' });
     expect(msg).toEqual({
       id: s.LOGIN_ID,
       jsonrpc: '2.0',
       method: 'login',
-      params: { login: '87wTMj', pass: 'rig01', agent: 'llmjob-earn/0.5.14', rigid: 'rig01', algo: ['rx/0'] },
+      params: { login: '87wTMj', pass: 'rig01', agent: 'mvss/0.5.14', rigid: 'rig01', algo: ['rx/0'] },
     });
   });
 
   test('login without a worker name or agent uses "x" and the app name', () => {
     const msg = s.buildLogin({ address: null, worker: '  ' });
-    expect(msg.params).toMatchObject({ login: '', pass: 'x', rigid: 'x', agent: 'llmjob-earn' });
+    expect(msg.params).toMatchObject({ login: '', pass: 'x', rigid: 'x', agent: 'mvss' });
     expect(s.buildLogin({ address: 'a' }).params.pass).toBe('x');
   });
 

@@ -16,7 +16,7 @@ const ENV = 'LLMJOB_HIVEOS';
 const MESSAGE_BIN = '/hive/bin/message';
 // What was posted lately, so a miner HiveOS restarts every few seconds doesn't
 // post on every start. /run is a tmpfs, so a reboot forgets it.
-const MESSAGE_STATE = '/run/hive/llmjob-earn-messages.json';
+const MESSAGE_STATE = '/run/hive/mvss-messages.json';
 const NVIDIA_VERSION = '/proc/driver/nvidia/version';
 
 function isHiveos(env) {

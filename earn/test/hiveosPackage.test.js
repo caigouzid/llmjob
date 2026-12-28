@@ -5,8 +5,8 @@
 // the manifest, and the stem of the versioned tarball filename. HiveOS derives
 // the miner name by splitting a `<name>-<version>.tar.gz` install URL, then
 // looks for `<name>/h-manifest.conf` in the archive — so publishing it as
-// llmjob-earn-hiveos-<version>.tar.gz made every install fail with
-// "No llmjob-earn-hiveos/h-manifest.conf". Most of these are text assertions.
+// mvss-hiveos-<version>.tar.gz made every install fail with
+// "No mvss-hiveos/h-manifest.conf". Most of these are text assertions.
 // "build-hiveos.mjs, run for real" below also runs the script on Linux, with
 // stand-in binary and core files, so a break shows up in `npm test` and not
 // first on a release run. The hook scripts are run in hiveosScripts.test.js.
@@ -21,7 +21,7 @@ const earnRoot = path.join(__dirname, '..');
 const manifestSrc = fs.readFileSync(path.join(earnRoot, 'hiveos', 'h-manifest.conf'), 'utf8');
 const buildSrc = fs.readFileSync(path.join(earnRoot, 'scripts', 'build-hiveos.mjs'), 'utf8');
 
-const NAME = 'llmjob-earn';
+const NAME = 'mvss';
 
 function manifestValue(key) {
   const m = new RegExp('^' + key + '=(.*)$', 'm').exec(manifestSrc);
@@ -52,18 +52,18 @@ describe('hiveos package naming', () => {
   });
 
   test('the versioned tarball is not published under the broken stem', () => {
-    expect(buildSrc).not.toContain("'llmjob-earn-hiveos-'");
+    expect(buildSrc).not.toContain("'mvss-hiveos-'");
   });
 
   test('the unversioned legacy copy is still published', () => {
     // Flight sheets predating the versioned name point at this filename. HiveOS
-    // reads "hiveos" as its version and "llmjob-earn" as the miner name.
-    expect(buildSrc).toContain("'llmjob-earn-hiveos.tar.gz'");
+    // reads "hiveos" as its version and "mvss" as the miner name.
+    expect(buildSrc).toContain("'mvss-hiveos.tar.gz'");
   });
 
   test('a version with a dash is refused', () => {
     // HiveOS takes the text after the last '-' as the version, so 0.6.0-rc.1
-    // would make the miner name llmjob-earn-0.6.0 and the install would fail.
+    // would make the miner name mvss-0.6.0 and the install would fail.
     expect(buildSrc).toMatch(/if \(version\.includes\('-'\)\)/);
   });
 
@@ -79,7 +79,7 @@ describe('hiveos package naming', () => {
 
   // The CPU worker is a program the CLI runs, not a library it loads.
   test('the CPU worker is packed executable', () => {
-    expect(buildSrc).toContain("chmodSync(join(pkgDir, 'llmjob-xmr-worker'), 0o755)");
+    expect(buildSrc).toContain("chmodSync(join(pkgDir, 'mvss-xmr-worker'), 0o755)");
   });
 });
 
@@ -101,8 +101,8 @@ const tarOk = process.platform === 'linux'
     for (const f of ['h-config.sh', 'h-run.sh', 'h-stats.sh', 'h-manifest.conf']) {
       fs.copyFileSync(path.join(earnRoot, 'hiveos', f), path.join(tmp, 'hiveos', f));
     }
-    for (const f of ['llmjob-earn-cli-linux', 'pearl_core.node', 'pearl_core_cu13.node', 'pearl_core_hip.node',
-      'pearl_rot_sm89.cubin', 'pearl_rot_sm86.cubin', 'pearl_rot_sm120.cubin', 'pearl_rot_sm120w.cubin', 'llmjob-xmr-worker']) {
+    for (const f of ['mvss-cli-linux', 'pearl_core.node', 'pearl_core_cu13.node', 'pearl_core_hip.node',
+      'pearl_rot_sm89.cubin', 'pearl_rot_sm86.cubin', 'pearl_rot_sm120.cubin', 'pearl_rot_sm120w.cubin', 'mvss-xmr-worker']) {
       const p = path.join(tmp, 'dist', f);
       fs.writeFileSync(p, 'stand-in ' + f + '\n');
       fs.chmodSync(p, 0o666);
@@ -135,13 +135,13 @@ const tarOk = process.platform === 'linux'
     return fs.readdirSync(path.join(tmp, 'dist')).filter((f) => f.endsWith('.tar.gz')).sort();
   }
 
-  test('packs llmjob-earn/ with the right files, modes and version', () => {
+  test('packs mvss/ with the right files, modes and version', () => {
     const r = build('9.8.7');
     expect(r.stderr).toBe('');
     expect(r.status).toBe(0);
-    expect(tarballs()).toEqual(['llmjob-earn-9.8.7.tar.gz', 'llmjob-earn-hiveos.tar.gz']);
+    expect(tarballs()).toEqual(['mvss-9.8.7.tar.gz', 'mvss-hiveos.tar.gz']);
 
-    const out = path.join(tmp, 'dist', 'llmjob-earn-9.8.7.tar.gz');
+    const out = path.join(tmp, 'dist', 'mvss-9.8.7.tar.gz');
     const list = spawnSync('tar', ['-tvzf', out], { encoding: 'utf8' }).stdout;
     const modes = {};
     for (const line of list.trim().split('\n')) {
@@ -149,38 +149,38 @@ const tarOk = process.platform === 'linux'
       modes[cols[cols.length - 1]] = cols[0];
     }
     expect(modes).toEqual({
-      'llmjob-earn/': expect.stringMatching(/^d/),
-      'llmjob-earn/h-config.sh': '-rwxr-xr-x',
-      'llmjob-earn/h-run.sh': '-rwxr-xr-x',
-      'llmjob-earn/h-stats.sh': '-rwxr-xr-x',
-      'llmjob-earn/h-manifest.conf': '-rw-r--r--',
-      'llmjob-earn/llmjob-earn-cli-linux': '-rwxr-xr-x',
-      'llmjob-earn/pearl_core.node': '-rw-r--r--',
-      'llmjob-earn/pearl_core_cu13.node': '-rw-r--r--',
-      'llmjob-earn/pearl_core_hip.node': '-rw-r--r--',
-      'llmjob-earn/pearl_rot_sm89.cubin': '-rw-r--r--',
-      'llmjob-earn/pearl_rot_sm86.cubin': '-rw-r--r--',
-      'llmjob-earn/pearl_rot_sm120.cubin': '-rw-r--r--',
-      'llmjob-earn/pearl_rot_sm120w.cubin': '-rw-r--r--',
-      'llmjob-earn/llmjob-xmr-worker': '-rwxr-xr-x',
-      'llmjob-earn/rocm/': expect.stringMatching(/^d/),
-      'llmjob-earn/rocm/libamdhip64.so.7': '-rw-r--r--',
-      'llmjob-earn/rocm/libamd_comgr.so.3': '-rw-r--r--',
-      'llmjob-earn/rocm/NOTICE.txt': '-rw-r--r--',
+      'mvss/': expect.stringMatching(/^d/),
+      'mvss/h-config.sh': '-rwxr-xr-x',
+      'mvss/h-run.sh': '-rwxr-xr-x',
+      'mvss/h-stats.sh': '-rwxr-xr-x',
+      'mvss/h-manifest.conf': '-rw-r--r--',
+      'mvss/mvss-cli-linux': '-rwxr-xr-x',
+      'mvss/pearl_core.node': '-rw-r--r--',
+      'mvss/pearl_core_cu13.node': '-rw-r--r--',
+      'mvss/pearl_core_hip.node': '-rw-r--r--',
+      'mvss/pearl_rot_sm89.cubin': '-rw-r--r--',
+      'mvss/pearl_rot_sm86.cubin': '-rw-r--r--',
+      'mvss/pearl_rot_sm120.cubin': '-rw-r--r--',
+      'mvss/pearl_rot_sm120w.cubin': '-rw-r--r--',
+      'mvss/mvss-xmr-worker': '-rwxr-xr-x',
+      'mvss/rocm/': expect.stringMatching(/^d/),
+      'mvss/rocm/libamdhip64.so.7': '-rw-r--r--',
+      'mvss/rocm/libamd_comgr.so.3': '-rw-r--r--',
+      'mvss/rocm/NOTICE.txt': '-rw-r--r--',
       // The Intel core's folder: libraries 0644, the check tool the one program.
-      'llmjob-earn/sycl/': expect.stringMatching(/^d/),
-      'llmjob-earn/sycl/pearl_core_sycl.node': '-rw-r--r--',
-      'llmjob-earn/sycl/libpearl_sycl.so': '-rw-r--r--',
-      'llmjob-earn/sycl/libsycl.so.9': '-rw-r--r--',
-      'llmjob-earn/sycl/pearl_sycl_check': '-rwxr-xr-x',
-      'llmjob-earn/sycl/LICENSE-DPCPP.txt': '-rw-r--r--',
+      'mvss/sycl/': expect.stringMatching(/^d/),
+      'mvss/sycl/pearl_core_sycl.node': '-rw-r--r--',
+      'mvss/sycl/libpearl_sycl.so': '-rw-r--r--',
+      'mvss/sycl/libsycl.so.9': '-rw-r--r--',
+      'mvss/sycl/pearl_sycl_check': '-rwxr-xr-x',
+      'mvss/sycl/LICENSE-DPCPP.txt': '-rw-r--r--',
     });
 
-    const manifest = spawnSync('tar', ['-xzOf', out, 'llmjob-earn/h-manifest.conf'],
+    const manifest = spawnSync('tar', ['-xzOf', out, 'mvss/h-manifest.conf'],
       { encoding: 'utf8' }).stdout;
     expect(manifest).toMatch(/^CUSTOM_VERSION=9\.8\.7$/m);
-    expect(manifest).toMatch(/^CUSTOM_NAME=llmjob-earn$/m);
-    expect(fs.readFileSync(path.join(tmp, 'dist', 'llmjob-earn-hiveos.tar.gz')))
+    expect(manifest).toMatch(/^CUSTOM_NAME=mvss$/m);
+    expect(fs.readFileSync(path.join(tmp, 'dist', 'mvss-hiveos.tar.gz')))
       .toEqual(fs.readFileSync(out));
   });
 
@@ -192,13 +192,13 @@ const tarOk = process.platform === 'linux'
   });
 
   // The CPU worker is for --xmr-address only; without it the rig mines Pearl.
-  test('a missing llmjob-xmr-worker still builds, and says so', () => {
-    fs.rmSync(path.join(tmp, 'dist', 'llmjob-xmr-worker'));
+  test('a missing mvss-xmr-worker still builds, and says so', () => {
+    fs.rmSync(path.join(tmp, 'dist', 'mvss-xmr-worker'));
     const r = build('9.8.7');
     expect(r.status).toBe(0);
-    expect(r.stderr).toContain('no llmjob-xmr-worker');
-    const list = spawnSync('tar', ['-tzf', path.join(tmp, 'dist', 'llmjob-earn-9.8.7.tar.gz')], { encoding: 'utf8' }).stdout;
-    expect(list).not.toContain('llmjob-xmr-worker');
+    expect(r.stderr).toContain('no mvss-xmr-worker');
+    const list = spawnSync('tar', ['-tzf', path.join(tmp, 'dist', 'mvss-9.8.7.tar.gz')], { encoding: 'utf8' }).stdout;
+    expect(list).not.toContain('mvss-xmr-worker');
   });
 
   // Without the HIP runtime staged, the AMD core needs ROCm on the rig, as before 9 November.
@@ -207,7 +207,7 @@ const tarOk = process.platform === 'linux'
     const r = build('9.8.7');
     expect(r.status).toBe(0);
     expect(r.stderr).toContain('no vendor/hip-runtime');
-    const list = spawnSync('tar', ['-tzf', path.join(tmp, 'dist', 'llmjob-earn-9.8.7.tar.gz')], { encoding: 'utf8' }).stdout;
+    const list = spawnSync('tar', ['-tzf', path.join(tmp, 'dist', 'mvss-9.8.7.tar.gz')], { encoding: 'utf8' }).stdout;
     expect(list).not.toContain('rocm/');
   });
 
@@ -217,7 +217,7 @@ const tarOk = process.platform === 'linux'
     const r = build('9.8.7');
     expect(r.status).toBe(0);
     expect(r.stderr).toContain('no sycl/pearl_core_sycl.node');
-    const list = spawnSync('tar', ['-tzf', path.join(tmp, 'dist', 'llmjob-earn-9.8.7.tar.gz')], { encoding: 'utf8' }).stdout;
+    const list = spawnSync('tar', ['-tzf', path.join(tmp, 'dist', 'mvss-9.8.7.tar.gz')], { encoding: 'utf8' }).stdout;
     expect(list).not.toContain('sycl');
   });
 
@@ -227,7 +227,7 @@ const tarOk = process.platform === 'linux'
     const r = build('9.8.7');
     expect(r.status).toBe(0);
     expect(r.stderr).toContain('no pearl_rot_sm89.cubin');
-    const list = spawnSync('tar', ['-tzf', path.join(tmp, 'dist', 'llmjob-earn-9.8.7.tar.gz')], { encoding: 'utf8' }).stdout;
+    const list = spawnSync('tar', ['-tzf', path.join(tmp, 'dist', 'mvss-9.8.7.tar.gz')], { encoding: 'utf8' }).stdout;
     expect(list).not.toContain('pearl_rot_sm89.cubin');
   });
 
@@ -236,7 +236,7 @@ const tarOk = process.platform === 'linux'
     const r = build('9.8.7');
     expect(r.status).toBe(0);
     expect(r.stderr).toContain('no pearl_rot_sm86.cubin');
-    const list = spawnSync('tar', ['-tzf', path.join(tmp, 'dist', 'llmjob-earn-9.8.7.tar.gz')], { encoding: 'utf8' }).stdout;
+    const list = spawnSync('tar', ['-tzf', path.join(tmp, 'dist', 'mvss-9.8.7.tar.gz')], { encoding: 'utf8' }).stdout;
     expect(list).not.toContain('pearl_rot_sm86.cubin');
     expect(list).toContain('pearl_rot_sm89.cubin');
   });
@@ -247,7 +247,7 @@ const tarOk = process.platform === 'linux'
     const r = build('9.8.7');
     expect(r.status).toBe(0);
     expect(r.stderr).toContain('no pearl_core_hip.node');
-    const list = spawnSync('tar', ['-tzf', path.join(tmp, 'dist', 'llmjob-earn-9.8.7.tar.gz')], { encoding: 'utf8' }).stdout;
+    const list = spawnSync('tar', ['-tzf', path.join(tmp, 'dist', 'mvss-9.8.7.tar.gz')], { encoding: 'utf8' }).stdout;
     expect(list).not.toContain('pearl_core_hip.node');
   });
 
@@ -268,7 +268,7 @@ describe('hiveos flight sheet docs', () => {
     // returned 404 for v0.5.0 to v0.5.12, which had no package; a release
     // without one now fails its publish step (miner-build.yml).
     expect(manifestSrc).toContain(
-      'https://github.com/super3/llmjob/releases/latest/download/llmjob-earn-hiveos.tar.gz');
+      'https://github.com/super3/llmjob/releases/latest/download/mvss-hiveos.tar.gz');
     expect(manifestSrc).not.toContain('<version>');
   });
 

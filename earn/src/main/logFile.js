@@ -8,8 +8,8 @@
 // no log to ask for.
 //
 // Files, in `dir` (the app's userData/logs):
-//   earn.log     this run and the ones before it, up to maxBytes
-//   earn.1.log   the file before that, kept when earn.log fills
+//   mvss.log     this run and the ones before it, up to maxBytes
+//   mvss.1.log   the file before that, kept when mvss.log fills
 //   mining.json  written while a mining session runs and removed when it ends,
 //                so a launch that finds it knows the last run closed without
 //                stopping (takeCrash)
@@ -23,8 +23,8 @@ const path = require('path');
 const MAX_BYTES = 1024 * 1024;
 
 function makeLogFile({ fs, dir, maxBytes = MAX_BYTES, now = () => new Date() }) {
-  const file = path.join(dir, 'earn.log');
-  const old = path.join(dir, 'earn.1.log');
+  const file = path.join(dir, 'mvss.log');
+  const old = path.join(dir, 'mvss.1.log');
   const marker = path.join(dir, 'mining.json');
   let size = null;
 

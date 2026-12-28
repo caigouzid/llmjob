@@ -54,7 +54,7 @@ function createWindow() {
     backgroundColor: '#fcfcfb',
     autoHideMenuBar: true,
     show: false,
-    title: 'LLMJob Earn',
+    title: 'MVSS',
     icon: appIcon(),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
@@ -155,9 +155,9 @@ function createTray() {
     tray = null;
     return;
   }
-  tray.setToolTip('LLMJob Earn');
+  tray.setToolTip('MVSS');
   tray.setContextMenu(Menu.buildFromTemplate([
-    { label: 'Open LLMJob Earn', click: showWindow },
+    { label: 'Open MVSS', click: showWindow },
     { type: 'separator' },
     { label: 'Quit', click: quitApp },
   ]));
@@ -195,7 +195,7 @@ function trayHint() {
     return;
   }
   const notice = new Notification({
-    title: 'LLMJob Earn is still running',
+    title: 'MVSS is still running',
     body: 'It keeps running in the tray. Click the tray icon to open it, or right-click it to quit. '
       + 'You can change this in Settings.',
   });

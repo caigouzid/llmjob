@@ -1,6 +1,6 @@
 'use strict';
 
-// Static configuration for the LLMJob Earn desktop wrapper.
+// Static configuration for the MVSS desktop wrapper.
 //
 // The app mines Pearl (PRL) with our own CUDA core — see src/main/pearlMiner.js
 // and earn/native. There is no external engine to download, no vendored binary

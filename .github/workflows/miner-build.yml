@@ -1,6 +1,6 @@
 name: Earn build (Windows + Linux)
 
-# Builds the LLMJob Earn (earn) desktop app for Windows and Linux. Runs the unit
+# Builds the MVSS (earn) desktop app for Windows and Linux. Runs the unit
 # tests, then produces the NSIS installer (Windows) and the AppImage (Linux) on
 # their respective runners and uploads them as artifacts. macOS is deliberately
 # not built here -- see the commented-out matrix entry below.
@@ -31,13 +31,13 @@ jobs:
         include:
           - os: windows-latest
             platform: win
-            artifact: llmjob-earn-windows
+            artifact: mvss-windows
             dist_path: |
               earn/dist/*.exe
               earn/dist/*.blockmap
           - os: ubuntu-latest
             platform: linux
-            artifact: llmjob-earn-linux
+            artifact: mvss-linux
             dist_path: |
               earn/dist/*.AppImage
           # macOS is NOT built or published. The build works, but the app has
@@ -54,7 +54,7 @@ jobs:
           #
           #   - os: macos-latest
           #     platform: mac
-          #     artifact: llmjob-earn-macos
+          #     artifact: mvss-macos
           #     dist_path: |
           #       earn/dist/*.dmg
     runs-on: ${{ matrix.os }}
@@ -239,10 +239,10 @@ jobs:
       - name: Check the RandomX CPU worker
         shell: bash
         run: |
-          if ls vendor/native/llmjob-xmr-worker* >/dev/null 2>&1; then
-            echo "staged CPU worker: $(ls -l vendor/native/llmjob-xmr-worker*)"
+          if ls vendor/native/mvss-xmr-worker* >/dev/null 2>&1; then
+            echo "staged CPU worker: $(ls -l vendor/native/mvss-xmr-worker*)"
           else
-            msg="no llmjob-xmr-worker staged — this build cannot mine Monero on the CPU. See the 'Build the RandomX CPU worker' step."
+            msg="no mvss-xmr-worker staged — this build cannot mine Monero on the CPU. See the 'Build the RandomX CPU worker' step."
             echo "::warning::$msg"
             echo "**Warning:** $msg" >> "$GITHUB_STEP_SUMMARY"
           fi
@@ -260,8 +260,8 @@ jobs:
         run: npm run dist:cli
 
       # Wrap the CLI binary and its cores in the HiveOS custom-miner package:
-      # hiveos/ hook scripts -> dist/llmjob-earn-<version>.tar.gz, plus an
-      # unversioned llmjob-earn-hiveos.tar.gz copy. It packs the dist/ files the
+      # hiveos/ hook scripts -> dist/mvss-<version>.tar.gz, plus an
+      # unversioned mvss-hiveos.tar.gz copy. It packs the dist/ files the
       # step above staged, so a rig gets the same binary and cores the release
       # publishes. The listing in the log is the tarball's layout.
       #
@@ -289,7 +289,7 @@ jobs:
         run: |
           set -euo pipefail
           npm run dist:hiveos
-          tar -tvzf "dist/llmjob-earn-$(node -p "require('./package.json').version").tar.gz"
+          tar -tvzf "dist/mvss-$(node -p "require('./package.json').version").tar.gz"
 
       # Attach the CLI binary and the HiveOS package to the same GitHub Release
       # electron-builder published to (v<version> from package.json), so the
@@ -394,18 +394,18 @@ jobs:
           fi
           # The CPU worker, before the binary for the same reason as the cores.
           # Optional: a release without it keeps each rig's old one.
-          if [ -f dist/llmjob-xmr-worker ]; then
-            gh release upload "v$VERSION" dist/llmjob-xmr-worker --clobber --repo "$GITHUB_REPOSITORY" \
-              || echo "::warning::uploading llmjob-xmr-worker to v$VERSION failed; rigs keep their old one"
+          if [ -f dist/mvss-xmr-worker ]; then
+            gh release upload "v$VERSION" dist/mvss-xmr-worker --clobber --repo "$GITHUB_REPOSITORY" \
+              || echo "::warning::uploading mvss-xmr-worker to v$VERSION failed; rigs keep their old one"
           else
-            echo "::warning::publishing v$VERSION without llmjob-xmr-worker"
+            echo "::warning::publishing v$VERSION without mvss-xmr-worker"
           fi
-          gh release upload "v$VERSION" dist/llmjob-earn-cli-linux --clobber --repo "$GITHUB_REPOSITORY"
+          gh release upload "v$VERSION" dist/mvss-cli-linux --clobber --repo "$GITHUB_REPOSITORY"
 
           # The HiveOS package goes last, after the binary every other
           # self-updating rig needs. Both names: HiveOS rigs update themselves
           # from the versioned one (src/cli/hiveos.js), and flight sheets install
-          # from the unversioned one, releases/latest/download/llmjob-earn-hiveos.tar.gz.
+          # from the unversioned one, releases/latest/download/mvss-hiveos.tar.gz.
           # So a release without them fails this step, once everything else is up:
           # new HiveOS installs would get a 404, and no rig could update to it.
           hive_failed=0
@@ -414,9 +414,9 @@ jobs:
             echo "**Error:** $1" >> "$GITHUB_STEP_SUMMARY"
             hive_failed=1
           }
-          if [ "$HIVEOS_OUTCOME" = success ] && [ -f "dist/llmjob-earn-$VERSION.tar.gz" ] \
-             && [ -f dist/llmjob-earn-hiveos.tar.gz ]; then
-            gh release upload "v$VERSION" "dist/llmjob-earn-$VERSION.tar.gz" dist/llmjob-earn-hiveos.tar.gz \
+          if [ "$HIVEOS_OUTCOME" = success ] && [ -f "dist/mvss-$VERSION.tar.gz" ] \
+             && [ -f dist/mvss-hiveos.tar.gz ]; then
+            gh release upload "v$VERSION" "dist/mvss-$VERSION.tar.gz" dist/mvss-hiveos.tar.gz \
                 --clobber --repo "$GITHUB_REPOSITORY" \
               || hive_fail "uploading the HiveOS package to v$VERSION failed"
           else
@@ -426,10 +426,10 @@ jobs:
             # says so.
             assets=$(gh release view "v$VERSION" --repo "$GITHUB_REPOSITORY" --json assets \
               --jq '.assets[].name' 2>/dev/null || true)
-            if grep -qxF -- "llmjob-earn-$VERSION.tar.gz" <<< "$assets"; then
-              hive_fail "no HiveOS package was built this run. The llmjob-earn-$VERSION.tar.gz already on v$VERSION is from an earlier run and holds that run's binary and cores, not the ones just uploaded. See the 'Package HiveOS custom miner' step."
+            if grep -qxF -- "mvss-$VERSION.tar.gz" <<< "$assets"; then
+              hive_fail "no HiveOS package was built this run. The mvss-$VERSION.tar.gz already on v$VERSION is from an earlier run and holds that run's binary and cores, not the ones just uploaded. See the 'Package HiveOS custom miner' step."
             else
-              hive_fail "no HiveOS package was built, so v$VERSION ships without llmjob-earn-$VERSION.tar.gz. See the 'Package HiveOS custom miner' step."
+              hive_fail "no HiveOS package was built, so v$VERSION ships without mvss-$VERSION.tar.gz. See the 'Package HiveOS custom miner' step."
             fi
           fi
           [ "$hive_failed" = 0 ] || exit 1
@@ -482,7 +482,7 @@ jobs:
           existing=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json body --jq '.body // ""')
           if [ -n "$(printf '%s' "$existing" | tr -d '[:space:]')" ]; then
             echo "$TAG already has a release body — leaving it alone, fixing the title only."
-            gh release edit "$TAG" --title "LLMJob Earn $TAG" --repo "$GITHUB_REPOSITORY"
+            gh release edit "$TAG" --title "MVSS $TAG" --repo "$GITHUB_REPOSITORY"
           else
             NOTES="$RUNNER_TEMP/notes.md"
             : > "$NOTES"
@@ -513,7 +513,7 @@ jobs:
             gh api "repos/$GITHUB_REPOSITORY/releases/generate-notes" \
               -f tag_name="$TAG" --jq '.body' >> "$NOTES"
 
-            gh release edit "$TAG" --title "LLMJob Earn $TAG" \
+            gh release edit "$TAG" --title "MVSS $TAG" \
               --notes-file "$NOTES" --repo "$GITHUB_REPOSITORY"
           fi
 
@@ -532,17 +532,17 @@ jobs:
         if: runner.os == 'Linux'
         uses: actions/upload-artifact@v4
         with:
-          name: llmjob-earn-cli-linux
+          name: mvss-cli-linux
           # The HiveOS tarballs ride along, so a PR build can be installed on a
           # test rig. if-no-files-found looks at all three paths together, so a
           # build without them still uploads the binary. Every build of a
           # version has the release's file name, and HiveOS reuses a cached
           # archive of the same name: to retest, see the README's HiveOS section.
           path: |
-            earn/dist/llmjob-earn-cli-linux
-            earn/dist/llmjob-xmr-worker
-            earn/dist/llmjob-earn-[0-9]*.tar.gz
-            earn/dist/llmjob-earn-hiveos.tar.gz
+            earn/dist/mvss-cli-linux
+            earn/dist/mvss-xmr-worker
+            earn/dist/mvss-[0-9]*.tar.gz
+            earn/dist/mvss-hiveos.tar.gz
           if-no-files-found: error
 
   # The HiveOS package from the build above, run the way a HiveOS rig runs it: unpacked where
@@ -572,7 +572,7 @@ jobs:
 
       - uses: actions/download-artifact@v4
         with:
-          name: llmjob-earn-cli-linux
+          name: mvss-cli-linux
           path: hiveos-pkg
 
       - name: Install and run the package

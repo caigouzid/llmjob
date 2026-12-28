@@ -30,7 +30,7 @@
 #
 # LLMJOB_EARN_STATS_FILE overrides the file's path, for tests.
 llmjob_earn_stats() {
-  local file=${LLMJOB_EARN_STATS_FILE:-/run/hive/llmjob-earn-stats.json}
+  local file=${LLMJOB_EARN_STATS_FILE:-/run/hive/mvss-stats.json}
   khs=0
   stats=null
 

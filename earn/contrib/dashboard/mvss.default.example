@@ -1,4 +1,4 @@
-# Copy to /etc/default/llmjob-earn and edit.
+# Copy to /etc/default/mvss and edit.
 #
 # Both the systemd unit and gpu-dashboard read this file, so it is the single
 # place rig identity lives.
@@ -19,14 +19,14 @@ EARN_WORKER=rig-1
 EARN_MODE=auto
 
 # The CLI to run. Either the released standalone binary or a checkout:
-#   EARN_BIN=/usr/local/bin/llmjob-earn-cli
+#   EARN_BIN=/usr/local/bin/mvss-cli
 #   EARN_BIN="/usr/bin/node /opt/llmjob/earn/src/cli/earn-cli.js"
 #
 # QUOTE any value containing a space. systemd's EnvironmentFile parser does not
 # split on whitespace the way a shell does, and an unquoted second word makes the
 # whole assignment unusable -- the unit then execs with an empty $EARN_BIN and
 # dies with "exec: --address: not found" in a restart loop.
-EARN_BIN=/usr/local/bin/llmjob-earn-cli
+EARN_BIN=/usr/local/bin/mvss-cli
 
 # Anything else, passed through verbatim. Common ones:
 #   --no-update        let the package manager or a checkout own the version
@@ -42,4 +42,4 @@ EARN_ARGS="--no-update"
 # Optional. Only consulted when the unit's own binary cannot be read, to put
 # SOMETHING in the version field; the value is shown with a trailing '?' because
 # it may be a different build from the one actually running.
-#EARN_FALLBACK_BIN=/usr/local/bin/llmjob-earn-cli
+#EARN_FALLBACK_BIN=/usr/local/bin/mvss-cli

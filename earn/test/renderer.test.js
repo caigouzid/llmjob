@@ -4,7 +4,7 @@
 /* global window, document */
 
 // Drives src/renderer/renderer.js against the real index.html markup with a
-// fully stubbed window.llmjob bridge. Each load() re-requires the module into
+// fully stubbed window.mvss bridge. Each load() re-requires the module into
 // a fresh DOM; captured on* callbacks let tests fire main-process events.
 
 const fs = require('fs');
@@ -146,8 +146,8 @@ function loadRenderer({ api, noApi, resizeObserver, mutate } = {}) {
   jest.resetModules();
   document.body.innerHTML = BODY;
   if (mutate) mutate();
-  if (noApi) delete window.llmjob;
-  else window.llmjob = api || {};
+  if (noApi) delete window.mvss;
+  else window.mvss = api || {};
   rafQueue = [];
   window.requestAnimationFrame = (cb) => { rafQueue.push(cb); return rafQueue.length; };
   if (resizeObserver) window.ResizeObserver = resizeObserver;
@@ -169,7 +169,7 @@ beforeEach(() => { jest.useFakeTimers(); });
 afterEach(() => {
   jest.clearAllTimers();
   jest.useRealTimers();
-  delete window.llmjob;
+  delete window.mvss;
   delete window.ResizeObserver;
   delete ROStub.cb;
   delete ROStub.observed;
@@ -674,7 +674,7 @@ describe('boot with the full bridge', () => {
     expect($('mine-dot').className).toBe('dot2 busy');
     expect($('mine-detail').textContent).toBe('Starting…');
     expect($('mine-detail').classList.contains('quiet')).toBe(false);
-    expect($('log-term').textContent).toMatch(/starting LLMJob Earn/);
+    expect($('log-term').textContent).toMatch(/starting MVSS/);
     // live stats: multi-point chart + gpu label. main sends temp 0 until the
     // engine has a reading.
     cbs.stats({ total: '1.2', acceptedLabel: '34', uptime: '5m 00s', estDay: '$0.42', gpu: 'gpu-live', temp: 0, points: [1, 2, 3] });
@@ -1314,7 +1314,7 @@ describe('partial bridge (fallback settings, missing action methods)', () => {
 });
 
 describe('no bridge at all', () => {
-  it('boots and stays interactive with window.llmjob missing', async () => {
+  it('boots and stays interactive with window.mvss missing', async () => {
     await boot({ noApi: true });
     expect($('pool-endpoints').options).toHaveLength(0);
     expect($('chat-suggestions').children).toHaveLength(3);
@@ -1323,7 +1323,7 @@ describe('no bridge at all', () => {
     // auto mode can start even with no address or miner bridge
     click($('btn-start'));
     expect($('btn-stop').hidden).toBe(false);
-    expect($('log-term').textContent).toMatch(/starting LLMJob Earn/);
+    expect($('log-term').textContent).toMatch(/starting MVSS/);
     click($('btn-stop'));
     // chat gated (llm never comes up)
     setInput($('chat-input'), 'x');
@@ -2139,7 +2139,7 @@ describe('CPU mining', () => {
     const none = Object.assign({}, CPU, { worker: false });
     let h = cpuApi({}, none);
     await boot({ api: h.api });
-    expect($('cpu-note').textContent).toBe('This build has no CPU miner (llmjob-xmr-worker is not beside the app).');
+    expect($('cpu-note').textContent).toBe('This build has no CPU miner (mvss-xmr-worker is not beside the app).');
     expect($('set-xmr').disabled).toBe(true);
 
     h = cpuApi({ xmrAddress: XMR_ADDR }, none);

@@ -10,7 +10,7 @@ const { UPDATE_CONFIG, usableUpdateConfig, repairUpdateConfig } = require('../sr
 const { NsisUpdater } = require('electron-updater/out/NsisUpdater');
 function updaterReading(file, dir) {
   const app = {
-    version: '0.0.1', isPackaged: true, name: 'LLMJob Earn', userDataPath: dir, baseCachePath: dir,
+    version: '0.0.1', isPackaged: true, name: 'MVSS', userDataPath: dir, baseCachePath: dir,
     appUpdateConfigPath: file, whenReady: () => Promise.resolve(), onQuit: () => {},
   };
   const u = new NsisUpdater(null, app);

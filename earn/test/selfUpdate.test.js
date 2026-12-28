@@ -7,7 +7,7 @@ const {
 
 describe('assetNameFor', () => {
   test('linux gets the CLI binary name', () => {
-    expect(assetNameFor('linux')).toBe('llmjob-earn-cli-linux');
+    expect(assetNameFor('linux')).toBe('mvss-cli-linux');
   });
   test('other platforms have no binary', () => {
     expect(assetNameFor('win32')).toBeNull();
@@ -56,12 +56,12 @@ describe('parseRelease', () => {
     const r = parseRelease({
       tag_name: 'v0.1.12',
       assets: [
-        { name: 'llmjob-earn-cli-linux', browser_download_url: 'https://x/cli' },
-        { name: 'LLMJob-Earn-0.1.12.AppImage', browser_download_url: 'https://x/app' },
+        { name: 'mvss-cli-linux', browser_download_url: 'https://x/cli' },
+        { name: 'MVSS-0.1.12.AppImage', browser_download_url: 'https://x/app' },
       ],
     });
     expect(r.version).toBe('0.1.12');
-    expect(r.assets['llmjob-earn-cli-linux']).toBe('https://x/cli');
+    expect(r.assets['mvss-cli-linux']).toBe('https://x/cli');
   });
   test('falls back to name when tag_name is absent, tolerates missing/blank assets', () => {
     const r = parseRelease({ name: '0.2.0', assets: [null, { name: 'x' }, { foo: 1 }] });
@@ -77,7 +77,7 @@ describe('parseRelease', () => {
 describe('planUpdate', () => {
   const linuxRelease = {
     version: '0.1.12',
-    assets: { 'llmjob-earn-cli-linux': 'https://x/cli' },
+    assets: { 'mvss-cli-linux': 'https://x/cli' },
   };
 
   test('update available on a newer linux release', () => {
@@ -87,7 +87,7 @@ describe('planUpdate', () => {
       reason: 'update-available',
       currentVersion: '0.1.11',
       latestVersion: '0.1.12',
-      assetName: 'llmjob-earn-cli-linux',
+      assetName: 'mvss-cli-linux',
       downloadUrl: 'https://x/cli',
     });
   });
@@ -98,7 +98,7 @@ describe('planUpdate', () => {
     const release = {
       version: '0.1.12',
       assets: {
-        'llmjob-earn-cli-linux': 'https://x/cli',
+        'mvss-cli-linux': 'https://x/cli',
         'pearl_core.node': 'https://x/core',
         'pearl_core_cu13.node': 'https://x/core13',
         'pearl_rot_sm89.cubin': 'https://x/rot',
@@ -106,9 +106,9 @@ describe('planUpdate', () => {
         'pearl_rot_sm120.cubin': 'https://x/rot120',
         'pearl_rot_sm120w.cubin': 'https://x/rot120w',
         'pearl_core_hip.node': 'https://x/corehip',
-        'llmjob-xmr-worker': 'https://x/xmr',
-        'llmjob-earn-0.1.12.tar.gz': 'https://x/hiveos',
-        'llmjob-earn-hiveos.tar.gz': 'https://x/hiveos-unversioned',
+        'mvss-xmr-worker': 'https://x/xmr',
+        'mvss-0.1.12.tar.gz': 'https://x/hiveos',
+        'mvss-hiveos.tar.gz': 'https://x/hiveos-unversioned',
       },
     };
     const p = planUpdate({ currentVersion: '0.1.11', release, platform: 'linux' });
@@ -154,7 +154,7 @@ describe('planUpdate', () => {
 
   // So a CLI without its worker gets this release's, not the next one's.
   test('up to date on the same release still carries its CPU worker', () => {
-    const release = { version: '0.1.12', assets: { 'llmjob-xmr-worker': 'https://x/xmr' } };
+    const release = { version: '0.1.12', assets: { 'mvss-xmr-worker': 'https://x/xmr' } };
     expect(planUpdate({ currentVersion: '0.1.12', release, platform: 'linux' }))
       .toMatchObject({ updateAvailable: false, reason: 'up-to-date', xmrWorkerUrl: 'https://x/xmr' });
     // A build newer than the latest release keeps its own.

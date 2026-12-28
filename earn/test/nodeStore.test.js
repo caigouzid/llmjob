@@ -10,8 +10,9 @@ const store = require('../src/main/nodeStore');
 
 // Build the expected paths with path.join so they match on every OS — the store
 // uses path.join, which yields backslashes on Windows.
-const STORE_DIR = path.join('/home/test', '.local', 'share', 'llmjob-earn');
+const STORE_DIR = path.join('/home/test', '.local', 'share', 'mvss');
 const NODE_PATH = path.join(STORE_DIR, 'node.json');
+const LEGACY_NODE_PATH = path.join('/home/test', '.local', 'share', 'llmjob-earn', 'node.json');
 
 describe('nodeStore', () => {
   let files;
@@ -42,6 +43,12 @@ describe('nodeStore', () => {
     it('parses an existing identity', () => {
       files.set(NODE_PATH, JSON.stringify({ nodeId: 'n1', publicKey: 'pk' }));
       expect(store.loadNode()).toEqual({ nodeId: 'n1', publicKey: 'pk' });
+    });
+
+    it('carries an identity forward from the pre-rename shared store', () => {
+      files.set(LEGACY_NODE_PATH, JSON.stringify({ nodeId: 'old', publicKey: 'pk', secretKey: 'sk' }));
+      expect(store.loadNode()).toMatchObject({ nodeId: 'old', publicKey: 'pk' });
+      expect(store.loadNode()).toMatchObject({ secretKey: 'sk' });
     });
 
     it('returns null on invalid JSON', () => {

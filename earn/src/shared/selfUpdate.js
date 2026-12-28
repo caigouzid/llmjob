@@ -1,7 +1,7 @@
 'use strict';
 
 // Pure self-update logic for the headless CLI. The CLI ships to the GitHub
-// Releases page as a standalone Linux executable (llmjob-earn-cli-linux); this
+// Releases page as a standalone Linux executable (mvss-cli-linux); this
 // module decides — from the running version and the GitHub "latest release" API
 // response — whether a newer build exists and where to download it. All IO
 // (HTTPS, filesystem, re-exec) lives in the shell (src/cli/selfUpdater.js) so
@@ -14,7 +14,7 @@ const version = require('./version');
 const REPO = 'super3/llmjob';
 
 // The Monero CPU worker's release asset, and its file beside the binary.
-const XMR_WORKER = 'llmjob-xmr-worker';
+const XMR_WORKER = 'mvss-xmr-worker';
 
 // The files that belong to a release's CUDA cores but that it may not carry,
 // as { key, file }: the plan's field for the file's URL, and the asset name,
@@ -42,7 +42,7 @@ const LATEST_RELEASE_API = 'https://api.github.com/repos/' + REPO + '/releases/l
 // The published release-asset name for a platform. Only a Linux x64 binary is
 // built today; other platforms have no standalone binary to self-update.
 function assetNameFor(platform) {
-  return platform === 'linux' ? 'llmjob-earn-cli-linux' : null;
+  return platform === 'linux' ? 'mvss-cli-linux' : null;
 }
 
 // Drop a leading `v` and surrounding whitespace: `v0.1.11` -> `0.1.11`.

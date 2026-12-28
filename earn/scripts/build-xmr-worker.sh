@@ -6,9 +6,9 @@
 #                                          where the installer and the CLI
 #                                          build pick it up
 #
-# Linux gives a static x86-64 binary, llmjob-xmr-worker. On Windows, run it
+# Linux gives a static x86-64 binary, mvss-xmr-worker. On Windows, run it
 # from Git Bash with Visual Studio's CMake on PATH (CI does): it gives
-# llmjob-xmr-worker.exe with the static MSVC runtime.
+# mvss-xmr-worker.exe with the static MSVC runtime.
 #
 # RandomX is fetched from GitHub at the commit below and nothing else.
 # RANDOMX_SOURCE_DIR points at an existing checkout instead (it must be at
@@ -50,12 +50,12 @@ fi
 
 cmake -S "$(native "$src")" -B "$(native "$build")" -DCMAKE_BUILD_TYPE=Release \
   -DRANDOMX_SOURCE_DIR="$(native "$rx")" -DRANDOMX_COMMIT="${RANDOMX_COMMIT:0:12}" -DXMR_WORKER_VERSION="$version"
-cmake --build "$(native "$build")" --config Release --parallel "${JOBS:-4}" --target llmjob-xmr-worker
+cmake --build "$(native "$build")" --config Release --parallel "${JOBS:-4}" --target mvss-xmr-worker
 
-exe=$build/llmjob-xmr-worker
-[[ -f $exe ]] || exe=$build/Release/llmjob-xmr-worker.exe
-[[ -f $exe ]] || exe=$build/llmjob-xmr-worker.exe
-[[ -f $exe ]] || { echo "the build produced no llmjob-xmr-worker" >&2; exit 1; }
+exe=$build/mvss-xmr-worker
+[[ -f $exe ]] || exe=$build/Release/mvss-xmr-worker.exe
+[[ -f $exe ]] || exe=$build/mvss-xmr-worker.exe
+[[ -f $exe ]] || { echo "the build produced no mvss-xmr-worker" >&2; exit 1; }
 
 # The known-answer check against RandomX's own test vectors. A build that
 # hashes wrong must not ship.

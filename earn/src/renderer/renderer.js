@@ -1,11 +1,11 @@
 'use strict';
 
-// Renderer UI for the LLMJob Earn window. Pure display + IPC glue — all
+// Renderer UI for the MVSS window. Pure display + IPC glue — all
 // computation (mining, the LLM engine, chat streaming) happens in the main
 // process (../shared + ../main). test/renderer.test.js drives it in jsdom.
 (function () {
   const $ = (id) => document.getElementById(id);
-  const api = window.llmjob || {};
+  const api = window.mvss || {};
 
   const el = {
     // tabs / views
@@ -639,7 +639,7 @@
   // 470px, and the title has all of it.
   function cpuNote() {
     if (state.xmrError) return 'This address won\'t work: ' + state.xmrError + '.';
-    if (cpuNoWorker()) return 'This build has no CPU miner (llmjob-xmr-worker is not beside the app).';
+    if (cpuNoWorker()) return 'This build has no CPU miner (mvss-xmr-worker is not beside the app).';
     const c = state.cpu;
     if (!state.cpuMining || !c) return '';
     if (!c.canMine) return 'Can\'t run here: ' + c.reason + '.';
@@ -1133,7 +1133,7 @@
     // run's, and a stale one would outrank the new detection.
     state.engineGpu = '';
     renderMiningState();
-    appendLog({ level: 'info', line: 'starting LLMJob Earn…' });
+    appendLog({ level: 'info', line: 'starting MVSS…' });
     if (api.startMiner) api.startMiner(currentSettings());
   }
 

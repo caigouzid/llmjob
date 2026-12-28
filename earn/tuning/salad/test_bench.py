@@ -1282,7 +1282,7 @@ class TestBenchShPieces(unittest.TestCase):
         # The line as the CLI prints it (earn/test/earnCli.test.js), with a thousands comma.
         d = tempfile.mkdtemp()
         with open(os.path.join(d, "ours.log"), "w") as f:
-            f.write("LLMJob Earn CLI v0.6.7\n⛏  93.8 TH/s · 1,234 accepted · 1 rejected · up 05m 00s\n")
+            f.write("MVSS CLI v0.6.7\n⛏  93.8 TH/s · 1,234 accepted · 1 rejected · up 05m 00s\n")
         r = bash(bench_sh_part("say() {", "fail() {") + bench_sh_part("# One sample:", "run() {") +
                  "AMD=1; SMI=true; sample ours 75", cwd=d, env={"LC_ALL": "C"})
         self.assertRegex(r.stdout, r"sample ours t=75 hs=93800000000000 acc=1234 rej=1 gpu=$")
@@ -1320,7 +1320,7 @@ class TestBenchShLoaded(unittest.TestCase):
 
     def test_the_cuda_13_build(self):
         # The lines as the CLI prints them (earn/test/earnCli.test.js), the rate line with a carriage return.
-        line = self.loaded("LLMJob Earn CLI v0.6.13\nPearl core: CUDA 13 build · driver 621, mining card is compute 12.0\n"
+        line = self.loaded("MVSS CLI v0.6.13\nPearl core: CUDA 13 build · driver 621, mining card is compute 12.0\n"
                            "\r⛏  371.3 TH/s · 4 accepted · 0 rejected · up 01m 00s")
         self.assertEqual(line, "loaded CUDA 13 build; driver 621, mining card is compute 12.0")
         self.assertEqual(b.parse(["[bench] 12:00:00 " + line])["loaded"], "CUDA 13 build")
@@ -1334,7 +1334,7 @@ class TestBenchShLoaded(unittest.TestCase):
     def test_an_old_driver_and_a_log_with_no_core_line(self):
         self.assertEqual(self.loaded("Pearl core: CUDA 12.8 build · driver 575 (the CUDA 13 build needs 580+)\n"),
                          "loaded CUDA 12.8 build; driver 575 (the CUDA 13 build needs 580+)")
-        self.assertEqual(self.loaded("LLMJob Earn CLI v0.6.13\n"), "loaded")
+        self.assertEqual(self.loaded("MVSS CLI v0.6.13\n"), "loaded")
         self.assertIsNone(b.parse(["[bench] 12:00:00 loaded"])["loaded"])
 
     def fold(self, leg, log_text):
@@ -1356,7 +1356,7 @@ class TestBenchShLoaded(unittest.TestCase):
                                            "pearl_rot_sm86.cubin, is not beside the Pearl core\n"),
                          "fold ours rotation fold asked for but not used: its file, pearl_rot_sm86.cubin, is not "
                          "beside the Pearl core")
-        self.assertEqual(self.fold("ours0", "LLMJob Earn CLI v0.7.0\n"), "fold ours0 none")
+        self.assertEqual(self.fold("ours0", "MVSS CLI v0.7.0\n"), "fold ours0 none")
 
 
 # A dry run of bench.sh: every command it runs on a box is a stub here (apt-get, curl, the miners, nvidia-smi or
@@ -1383,7 +1383,7 @@ case "$url" in
   *onezerominer-linux*) mkdir -p onezerominer-linux && cp "$STUBS/miner" onezerominer-linux/onezerominer                 && tar czf "$out" onezerominer-linux && rm -rf onezerominer-linux ;;
   *SRBMiner*) mkdir -p SRBMiner-Multi-3-7-1 && cp "$STUBS/srbminer" SRBMiner-Multi-3-7-1/SRBMiner-MULTI \
                 && tar czf "$out" SRBMiner-Multi-3-7-1 && rm -rf SRBMiner-Multi-3-7-1 ;;
-  *peakminer*|*llmjob-earn-cli-linux) cp "$STUBS/miner" "$out" ;;
+  *peakminer*|*mvss-cli-linux) cp "$STUBS/miner" "$out" ;;
   *) : > "$out" ;;
 esac''',
     "miner": 'echo "$(basename "$0") $*" >> "$CALLS"\n'
@@ -1409,7 +1409,7 @@ esac''',
   -v) echo v22.22.0 ;;
   ../probes/verify-hits.js) echo "node $*" >> "$CALLS"; cat "$FAKE_VERIFY" ;;
   src/cli/earn-cli.js) echo "node $* | PEARL_CORE_VARIANT=$PEARL_CORE_VARIANT PEARL_CORE_PATH=$PEARL_CORE_PATH NODE_PATH=$NODE_PATH" >> "$CALLS"
-    echo "LLMJob Earn CLI v0.6.7"; echo "⛏  93.8 TH/s · 4 accepted · 0 rejected · up 00m 05s"; exec "$REAL_SLEEP" 30 ;;
+    echo "MVSS CLI v0.6.7"; echo "⛏  93.8 TH/s · 4 accepted · 0 rejected · up 00m 05s"; exec "$REAL_SLEEP" 30 ;;
 esac''',
     "clang++": r'''while [ $# -gt 0 ]; do [ "$1" = -o ] && out=$2; shift; done
 printf '#!/bin/bash\necho "devices 1 (no error)"\necho "copy: 564 GB/s (read + write)"\necho PASS\n' > "$out"; chmod +x "$out"''',
@@ -1486,7 +1486,7 @@ class TestBenchShDryRun(unittest.TestCase):
             "curl https://github.com/peakminer/peakminer/releases/download/v2.21.0/peakminer-2.21.0-linux-x86_64 -> peak",
             "curl https://github.com/doktor83/SRBMiner-Multi/releases/download/3.9.0/SRBMiner-Multi-3-9-0-Linux.tar.gz"
             " -> srb.tgz",
-            f"curl {rel}/llmjob-earn-cli-linux -> llmjob-earn-cli-linux",
+            f"curl {rel}/mvss-cli-linux -> mvss-cli-linux",
             f"curl {rel}/pearl_core.node -> pearl_core.node",
             f"curl {rel}/pearl_core_cu13.node -> pearl_core_cu13.node",
             # The rotation fold's cubins come with the release (eb0183ef, 16 Nov).

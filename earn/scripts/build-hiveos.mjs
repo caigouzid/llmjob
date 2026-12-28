@@ -3,7 +3,7 @@
 
 // Package the HiveOS custom-miner archive: the standalone CLI binary, its
 // mining cores and the hiveos/ hook scripts, tarred as
-// dist/llmjob-earn-<version>.tar.gz (plus an unversioned copy, see below) — the
+// dist/mvss-<version>.tar.gz (plus an unversioned copy, see below) — the
 // file a flight sheet's "Installation URL" points at. Run `npm run dist:cli`
 // first (or pass an explicit binary path as the first argument). CI runs this
 // right after dist:cli, so the tarball holds the same binary and cores the
@@ -16,15 +16,15 @@ import { fileURLToPath } from 'node:url';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const dist = join(root, 'dist');
-const bin = process.argv[2] ? resolve(process.argv[2]) : join(dist, 'llmjob-earn-cli-linux');
+const bin = process.argv[2] ? resolve(process.argv[2]) : join(dist, 'mvss-cli-linux');
 const version = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version;
 
 // HiveOS takes the text after the LAST '-' of the file name as the version and
 // the rest as the miner name. A version like 0.6.0-rc.1 would make the miner
-// name "llmjob-earn-0.6.0", and HiveOS would refuse to install it.
+// name "mvss-0.6.0", and HiveOS would refuse to install it.
 if (version.includes('-')) {
   console.error('version ' + version + " contains '-': HiveOS would read the miner name as "
-    + "llmjob-earn-" + version.slice(0, version.lastIndexOf('-')) + '. Use a version without one.');
+    + "mvss-" + version.slice(0, version.lastIndexOf('-')) + '. Use a version without one.');
   process.exit(1);
 }
 
@@ -61,8 +61,8 @@ const manifest = manifestSrc.replace(/^CUSTOM_VERSION=.*$/m, 'CUSTOM_VERSION=' +
 writeFileSync(join(pkgDir, 'h-manifest.conf'), manifest);
 chmodSync(join(pkgDir, 'h-manifest.conf'), 0o644);
 
-copyFileSync(bin, join(pkgDir, 'llmjob-earn-cli-linux'));
-chmodSync(join(pkgDir, 'llmjob-earn-cli-linux'), 0o755);
+copyFileSync(bin, join(pkgDir, 'mvss-cli-linux'));
+chmodSync(join(pkgDir, 'mvss-cli-linux'), 0o755);
 
 // The native core sits beside the binary — the loader's first packaged-CLI
 // candidate. A tarball without it reproduces the v0.4.1 bug where every rig
@@ -171,12 +171,12 @@ if (existsSync(join(sycl, 'pearl_core_sycl.node'))) {
 
 // The RandomX CPU worker, for --xmr-address in Extra config. Optional like the
 // CUDA 13 core: without it the rig mines Pearl as before.
-const xmrWorker = join(dist, 'llmjob-xmr-worker');
+const xmrWorker = join(dist, 'mvss-xmr-worker');
 if (existsSync(xmrWorker)) {
-  copyFileSync(xmrWorker, join(pkgDir, 'llmjob-xmr-worker'));
-  chmodSync(join(pkgDir, 'llmjob-xmr-worker'), 0o755);
+  copyFileSync(xmrWorker, join(pkgDir, 'mvss-xmr-worker'));
+  chmodSync(join(pkgDir, 'mvss-xmr-worker'), 0o755);
 } else {
-  console.error('warning: no llmjob-xmr-worker — this package cannot mine Monero on the CPU');
+  console.error('warning: no mvss-xmr-worker — this package cannot mine Monero on the CPU');
 }
 
 // The tarball name carries the version. HiveOS reinstalls only when the
@@ -188,17 +188,17 @@ if (existsSync(xmrWorker)) {
 // The stem before that version must be exactly CUSTOM_NAME. HiveOS splits a
 // `<name>-<version>.tar.gz` install URL to derive the miner name, then installs
 // into /hive/miners/custom/<name>/ and reads <name>/h-manifest.conf from the
-// archive. Naming the file llmjob-earn-hiveos-<version>.tar.gz made it derive
-// "llmjob-earn-hiveos", which never matches the llmjob-earn/ directory inside
-// the tar, and every install failed with "No llmjob-earn-hiveos/h-manifest.conf".
+// archive. Naming the file mvss-hiveos-<version>.tar.gz made it derive
+// "mvss-hiveos", which never matches the mvss/ directory inside
+// the tar, and every install failed with "No mvss-hiveos/h-manifest.conf".
 //
 // The unversioned copy is the one flight sheets use, at
-// releases/latest/download/llmjob-earn-hiveos.tar.gz. HiveOS reads "hiveos" as
-// its version and "llmjob-earn" as the miner name, so it installs. Its file
+// releases/latest/download/mvss-hiveos.tar.gz. HiveOS reads "hiveos" as
+// its version and "mvss" as the miner name, so it installs. Its file
 // name never changes, so HiveOS installs it once and says "Already installed"
 // after that, which is what keeps it from undoing the CLI's own updates.
 const out = join(dist, name + '-' + version + '.tar.gz');
-const legacy = join(dist, 'llmjob-earn-hiveos.tar.gz');
+const legacy = join(dist, 'mvss-hiveos.tar.gz');
 execFileSync('tar', ['-czf', out, '-C', stage, name]);
 copyFileSync(out, legacy);
 rmSync(stage, { recursive: true, force: true });

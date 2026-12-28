@@ -73,7 +73,7 @@ class XmrEngine extends EventEmitter {
     this.connect = connect;
     this.spawnWorker = spawnWorker;
     this.workerPath = workerPath || null;
-    this.agent = agent || 'llmjob-earn';
+    this.agent = agent || 'mvss';
     this.now = now || Date.now;
     this.platform = platform || process.platform;
     const t = timing || {};
@@ -183,7 +183,7 @@ class XmrEngine extends EventEmitter {
       // A build can ship without the worker (CI builds it as an optional
       // step), so reinstalling is not the advice here. It is when the file
       // was found and then went missing (the ENOENT case below).
-      const message = 'there is no CPU miner (llmjob-xmr-worker) beside the app: this build has none,'
+      const message = 'there is no CPU miner (mvss-xmr-worker) beside the app: this build has none,'
         + ' or an antivirus removed it.';
       this._log('error', message);
       this.emit('error', new Error(message));
@@ -282,7 +282,7 @@ class XmrEngine extends EventEmitter {
       case 'hello':
         if (m.protocol !== workerProto.PROTOCOL) {
           this._killWorker();
-          this._workerFailed('this llmjob-xmr-worker speaks protocol ' + m.protocol + ', the app speaks '
+          this._workerFailed('this mvss-xmr-worker speaks protocol ' + m.protocol + ', the app speaks '
             + workerProto.PROTOCOL + ': it is from another release. Reinstall to get a matching one.', false);
           return;
         }

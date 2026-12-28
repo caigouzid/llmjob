@@ -49,8 +49,8 @@ function setup(opts = {}) {
   const engine = new XmrEngine(Object.assign({
     connect: jest.fn(() => { const s = fakeSocket(); sockets.push(s); return s; }),
     spawnWorker: jest.fn(() => { const c = fakeChild(); children.push(c); return c; }),
-    workerPath: '/opt/llmjob-xmr-worker',
-    agent: 'llmjob-earn/0.5.14',
+    workerPath: '/opt/mvss-xmr-worker',
+    agent: 'mvss/0.5.14',
     now: () => t,
     platform: 'linux',
   }, opts));
@@ -93,12 +93,12 @@ describe('start', () => {
     const h = setup();
     expect(h.engine.start(SETTINGS)).toBe(true);
     expect(h.engine.isRunning()).toBe(true);
-    expect(h.engine.spawnWorker).toHaveBeenCalledWith('/opt/llmjob-xmr-worker', ['--threads', '6', '--priority', 'low']);
+    expect(h.engine.spawnWorker).toHaveBeenCalledWith('/opt/mvss-xmr-worker', ['--threads', '6', '--priority', 'low']);
     expect(h.engine.connect).toHaveBeenCalledWith('de.monero.herominers.com', 1111, false);
     h.sock().emit('connect');
     expect(h.sock().written[0]).toEqual({
       id: 1, jsonrpc: '2.0', method: 'login',
-      params: { login: ADDRESS, pass: 'rig01', agent: 'llmjob-earn/0.5.14', rigid: 'rig01', algo: ['rx/0'] },
+      params: { login: ADDRESS, pass: 'rig01', agent: 'mvss/0.5.14', rigid: 'rig01', algo: ['rx/0'] },
     });
     expect(h.lines()).toEqual([
       'cpu: mining Monero for 87wTMj88…1JxND9 on 6 CPU threads at low priority · de.monero.herominers.com:1111',
@@ -137,17 +137,17 @@ describe('start', () => {
   test('the priority: the one asked for, or the platform\'s default', () => {
     const h = setup({ platform: 'win32' });
     h.engine.start(SETTINGS);
-    expect(h.engine.spawnWorker).toHaveBeenLastCalledWith('/opt/llmjob-xmr-worker', ['--threads', '6', '--priority', 'idle']);
+    expect(h.engine.spawnWorker).toHaveBeenLastCalledWith('/opt/mvss-xmr-worker', ['--threads', '6', '--priority', 'idle']);
     h.engine.stop();
     h.engine.start(Object.assign({}, SETTINGS, { priority: 'normal' }));
-    expect(h.engine.spawnWorker).toHaveBeenLastCalledWith('/opt/llmjob-xmr-worker', ['--threads', '6', '--priority', 'normal']);
+    expect(h.engine.spawnWorker).toHaveBeenLastCalledWith('/opt/mvss-xmr-worker', ['--threads', '6', '--priority', 'normal']);
     expect(h.lines()).toContain('cpu: mining Monero for 87wTMj88…1JxND9 on 6 CPU threads at normal priority · de.monero.herominers.com:1111');
   });
 
   test('without a worker file there is nothing to start', () => {
     const h = setup({ workerPath: null });
     expect(h.engine.start(SETTINGS)).toBe(false);
-    expect(h.errors[0]).toBe('there is no CPU miner (llmjob-xmr-worker) beside the app: this build has none,'
+    expect(h.errors[0]).toBe('there is no CPU miner (mvss-xmr-worker) beside the app: this build has none,'
       + ' or an antivirus removed it.');
     expect(h.lines()).toEqual(['cpu: ' + h.errors[0]]);
     expect(h.engine.isRunning()).toBe(false);
@@ -160,12 +160,12 @@ describe('start', () => {
   test('a worker that cannot be spawned stops the CPU miner', () => {
     const h = setup({ spawnWorker: () => { throw new Error('EACCES'); } });
     expect(h.engine.start(SETTINGS)).toBe(false);
-    expect(h.errors).toEqual(['could not start /opt/llmjob-xmr-worker: EACCES']);
+    expect(h.errors).toEqual(['could not start /opt/mvss-xmr-worker: EACCES']);
     expect(h.stopped).toEqual([1]);
     expect(h.engine.snapshot().state).toBe('failed');
     const h2 = setup({ spawnWorker: () => { throw 'nope'; } });
     h2.engine.start(SETTINGS);
-    expect(h2.errors).toEqual(['could not start /opt/llmjob-xmr-worker: nope']);
+    expect(h2.errors).toEqual(['could not start /opt/mvss-xmr-worker: nope']);
   });
 
   test('defaults: timings, agent and clock', () => {
@@ -176,7 +176,7 @@ describe('start', () => {
     });
     const t = { reconnect: 1, loginRetry: 2, keepalive: 3, silence: 4, jobSilence: 8, watchdog: 5, restart: 6, kill: 7 };
     expect(new XmrEngine({ timing: t }).t).toEqual(t);
-    expect(e.agent).toBe('llmjob-earn');
+    expect(e.agent).toBe('mvss');
     expect(e.now).toBe(Date.now);
     expect(e.platform).toBe(process.platform);
     expect(e.snapshot()).toMatchObject({ threads: 0, state: 'stopped' });
@@ -317,7 +317,7 @@ describe('the worker', () => {
     c.stdout.emit('data', JSON.stringify(Object.assign({}, HELLO, { protocol: 2 })) + '\n'
       + JSON.stringify({ type: 'log', msg: 'too late' }) + '\n');
     expect(c.kill).toHaveBeenCalledWith('SIGKILL');
-    expect(h.errors[0]).toMatch(/^this llmjob-xmr-worker speaks protocol 2, the app speaks 1/);
+    expect(h.errors[0]).toMatch(/^this mvss-xmr-worker speaks protocol 2, the app speaks 1/);
     expect(h.lines()).not.toContain('cpu: too late');
     expect(h.stopped).toEqual([1]);
     expect(h.engine.isRunning()).toBe(false);
@@ -403,7 +403,7 @@ describe('the worker', () => {
     const h = setup();
     h.engine.start(SETTINGS);
     h.child().emit('error', Object.assign(new Error('spawn ENOENT'), { code: 'ENOENT' }));
-    expect(h.errors[0]).toBe('the CPU miner is missing (/opt/llmjob-xmr-worker). An antivirus may have removed it; reinstalling puts it back.');
+    expect(h.errors[0]).toBe('the CPU miner is missing (/opt/mvss-xmr-worker). An antivirus may have removed it; reinstalling puts it back.');
     expect(h.stopped).toEqual([1]);
 
     // Not executable: a hand download without chmod +x, or on Windows an
@@ -411,12 +411,12 @@ describe('the worker', () => {
     const h3 = setup();
     h3.engine.start(SETTINGS);
     h3.child().emit('error', Object.assign(new Error('spawn EACCES'), { code: 'EACCES' }));
-    expect(h3.errors).toEqual(['the CPU miner is not allowed to run (/opt/llmjob-xmr-worker): make it executable with chmod +x.']);
+    expect(h3.errors).toEqual(['the CPU miner is not allowed to run (/opt/mvss-xmr-worker): make it executable with chmod +x.']);
     expect(h3.stopped).toEqual([1]);
     const h4 = setup({ platform: 'win32' });
     h4.engine.start(SETTINGS);
     h4.child().emit('error', Object.assign(new Error('spawn EACCES'), { code: 'EACCES' }));
-    expect(h4.errors).toEqual(['the CPU miner is not allowed to run (/opt/llmjob-xmr-worker): an antivirus may be blocking it.']);
+    expect(h4.errors).toEqual(['the CPU miner is not allowed to run (/opt/mvss-xmr-worker): an antivirus may be blocking it.']);
 
     const h2 = setup();
     h2.engine.start(SETTINGS);

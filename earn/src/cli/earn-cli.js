@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 'use strict';
 
-// Headless LLMJob Earn miner for Linux — the command-line counterpart to the
+// Headless MVSS miner for Linux — the command-line counterpart to the
 // Electron GUI. It shares all the real logic with the desktop app (config,
 // address handling, engine download, argument building, the process supervisor
 // and stats accumulator); this file is only the thin IO shell that wires the
@@ -157,7 +157,7 @@ function cardList(indices) {
   return indices.length + (indices.length === 1 ? ' GPU' : ' GPUs') + ' [' + indices.join(', ') + ']';
 }
 
-// Explicit `llmjob-earn-cli update` — check the latest release and, if this is
+// Explicit `mvss-cli update` — check the latest release and, if this is
 // the packaged binary, replace it in place.
 async function runExplicitUpdate() {
   log('checking for updates (current v' + pkg.version + ')…');
@@ -200,10 +200,10 @@ async function runExplicitUpdate() {
 async function repairXmrWorker(url) {
   try {
     if (await selfUpdater.syncXmrWorker(url, pkg.version)) {
-      log('fetched llmjob-xmr-worker v' + pkg.version + ' (it was missing, would not run, or was from another release)');
+      log('fetched mvss-xmr-worker v' + pkg.version + ' (it was missing, would not run, or was from another release)');
     }
   } catch (e) {
-    log('could not fetch llmjob-xmr-worker: ' + e.message, process.stderr);
+    log('could not fetch mvss-xmr-worker: ' + e.message, process.stderr);
   }
 }
 
@@ -249,7 +249,7 @@ async function maybeAutoUpdate(argv, settings) {
   }
 
   if (!selfUpdater.isPackaged()) {
-    log('a newer release is available: v' + plan.latestVersion + ' (run "llmjob-earn-cli update")');
+    log('a newer release is available: v' + plan.latestVersion + ' (run "mvss-cli update")');
     return null;
   }
 
@@ -306,7 +306,7 @@ async function checkHiveUpdate() {
 // Where the CLI caches the local-LLM binary (mirrors the engine dir). Per
 // instance: under $HOME.
 function llmDir() {
-  return path.join(os.homedir(), '.local', 'share', 'llmjob-earn', 'llm');
+  return path.join(os.homedir(), '.local', 'share', 'mvss', 'llm');
 }
 
 // Where the CLI keeps models: --model-dir, else LLMJOB_MODEL_DIR, else the same
@@ -859,7 +859,7 @@ async function runConnect(argv) {
   const opts = parseConnectArgs(argv);
   if (opts.errors.length) {
     for (const e of opts.errors) log('error: ' + e, process.stderr);
-    log('usage: llmjob-earn-cli connect --token <pairing-token> [--name <rig>] [--gpu-index <list>] [--server <url>]',
+    log('usage: mvss-cli connect --token <pairing-token> [--name <rig>] [--gpu-index <list>] [--server <url>]',
       process.stderr);
     return 1;
   }
@@ -896,7 +896,7 @@ async function runConnect(argv) {
     log('the link is saved, so you can stop this with Ctrl+C. Left running, it pings every '
       + Math.round(NODE.pingIntervalMs / 60000) + ' min to keep the node online; a run that serves the LLM pings on its own');
   } else if (!node.connected) {
-    log('no pairing token yet — run:  llmjob-earn-cli connect --token <token>', process.stderr);
+    log('no pairing token yet — run:  mvss-cli connect --token <token>', process.stderr);
     log('copy your token from the dashboard: ' + NODE.dashboardUrl, process.stderr);
     return 1;
   } else {
@@ -946,8 +946,8 @@ function setUpCpuMining(settings, parts) {
   }
   const workerPath = findWorker({ execPath: process.execPath, env: process.env, exists: fs.existsSync });
   if (!workerPath) {
-    log('cpu:        off: llmjob-xmr-worker is not beside the executable. Keep it from the release next to it,'
-      + ' or set LLMJOB_XMR_WORKER=/path/to/llmjob-xmr-worker. From a source checkout, build it with'
+    log('cpu:        off: mvss-xmr-worker is not beside the executable. Keep it from the release next to it,'
+      + ' or set LLMJOB_XMR_WORKER=/path/to/mvss-xmr-worker. From a source checkout, build it with'
       + ' earn/scripts/build-xmr-worker.sh.', process.stderr);
     return null;
   }
@@ -1654,7 +1654,7 @@ function startHiveTimers(r, settings, hive, trial) {
           hiveos.confirmTrial(hiveos.packageDir());
         } catch (e) { /* the trial runs again on the next start */ }
         log('the update' + from + ' to v' + pkg.version + ' is done');
-        hiveos.postMessage('success', 'LLMJob Earn updated to v' + pkg.version + from + '.');
+        hiveos.postMessage('success', 'MVSS updated to v' + pkg.version + from + '.');
         return;
       }
       log('v' + pkg.version + ' has not hashed in ' + (TRIAL_FAIL_MS / 60000) + ' minutes since the update'
@@ -1896,7 +1896,7 @@ async function run(argv) {
   });
   const idleByChoice = noGpus && !plan.llm;
 
-  log('LLMJob Earn CLI v' + pkg.version);
+  log('MVSS CLI v' + pkg.version);
   log('mode:       ' + settings.mode + (settings.modeProvided ? '' : '  (default)'));
   const platformNote = minerUnsupportedNote(process.platform, settings.mode);
   if (platformNote) log(platformNote, process.stderr);

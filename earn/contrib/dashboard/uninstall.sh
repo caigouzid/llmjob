@@ -3,10 +3,10 @@
 #
 #   sudo ./uninstall.sh
 #
-# /etc/default/llmjob-earn is left alone: it holds your address, and removing a
+# /etc/default/mvss is left alone: it holds your address, and removing a
 # dashboard should not lose it.
 set -euo pipefail
-UNIT=llmjob-earn.service
+UNIT=mvss.service
 
 [ "$(id -u)" -eq 0 ] || { echo "run me with sudo" >&2; exit 1; }
 
@@ -22,4 +22,4 @@ else
   rm -f /usr/local/bin/gpu-dashboard
 fi
 
-echo "done. $UNIT removed; /etc/default/llmjob-earn left in place."
+echo "done. $UNIT removed; /etc/default/mvss left in place."

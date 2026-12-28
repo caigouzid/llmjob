@@ -7,7 +7,7 @@
 // blob, and submits carry a nonce and the hash.
 //
 //   >> {"id":1,"jsonrpc":"2.0","method":"login","params":{"login":"4…","pass":"rig01",
-//        "agent":"llmjob-earn/0.5.14","rigid":"rig01","algo":["rx/0"]}}
+//        "agent":"mvss/0.5.14","rigid":"rig01","algo":["rx/0"]}}
 //   << {"id":1,"jsonrpc":"2.0","error":null,"result":{"id":"<session>","job":{…},
 //        "extensions":["algo","keepalive",…],"status":"OK"}}
 //   << {"jsonrpc":"2.0","method":"job","params":{"blob":"<hex>","job_id":"…",
@@ -65,7 +65,7 @@ function buildLogin({ address, worker, agent, host }) {
     params: {
       login: isKryptexHost(host) ? wallet + '/' + name : wallet,
       pass: name,
-      agent: agent || 'llmjob-earn',
+      agent: agent || 'mvss',
       rigid: name,
       algo: Object.keys(ALGOS),
     },

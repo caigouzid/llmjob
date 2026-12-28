@@ -77,9 +77,9 @@ if [ -n "$STAGE" ]; then
   cp "$HERE/licenses/LICENSE-DPCPP.txt" "$STAGE/LICENSE-DPCPP.txt"
   cp "$HERE/licenses/THIRD-PARTY-DPCPP.txt" "$STAGE/THIRD-PARTY-DPCPP.txt"
   {
-    echo "The Intel (SYCL) Pearl core of LLMJob Earn for Windows, and the libraries it loads."
+    echo "The Intel (SYCL) Pearl core of MVSS for Windows, and the libraries it loads."
     echo
-    echo "Ours (MIT, as the rest of LLMJob Earn): pearl_core_sycl.node, pearl_sycl.dll, pearl_sycl_check.exe."
+    echo "Ours (MIT, as the rest of MVSS): pearl_core_sycl.node, pearl_sycl.dll, pearl_sycl_check.exe."
     echo
     echo "The SYCL runtime, unchanged, from the oneAPI DPC++ compiler's open-source release"
     echo "(https://github.com/intel/llvm, $("$CXX" --version | head -n 1)):"

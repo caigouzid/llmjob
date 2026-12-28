@@ -20,29 +20,29 @@ describe('the log file', () => {
     log.write('info', 'pearl: started');
     log.write('error', 'could not start mining');
     log.write(undefined, 42);
-    expect(log.file).toBe(path.join(dir, 'logs', 'earn.log'));
-    expect(read('earn.log')).toBe(
+    expect(log.file).toBe(path.join(dir, 'logs', 'mvss.log'));
+    expect(read('mvss.log')).toBe(
       '2026-11-14T13:05:01.123Z INFO  pearl: started\n'
       + '2026-11-14T13:05:01.123Z ERROR could not start mining\n'
       + '2026-11-14T13:05:01.123Z INFO  42\n');
   });
 
-  it('keeps writing after the lines already there, and moves a full file to earn.1.log', () => {
+  it('keeps writing after the lines already there, and moves a full file to mvss.1.log', () => {
     fs.mkdirSync(path.join(dir, 'logs'));
-    fs.writeFileSync(path.join(dir, 'logs', 'earn.log'), 'x'.repeat(90) + '\n');
+    fs.writeFileSync(path.join(dir, 'logs', 'mvss.log'), 'x'.repeat(90) + '\n');
     const log = makeLogFile({ fs, dir: path.join(dir, 'logs'), now: at, maxBytes: 120 });
     log.write('info', 'a');
-    expect(read('earn.1.log')).toBe('x'.repeat(90) + '\n');
-    expect(read('earn.log')).toMatch(/INFO {2}a\n$/);
+    expect(read('mvss.1.log')).toBe('x'.repeat(90) + '\n');
+    expect(read('mvss.log')).toMatch(/INFO {2}a\n$/);
     log.write('info', 'b');
-    expect(read('earn.log').split('\n').filter(Boolean)).toHaveLength(2);
+    expect(read('mvss.log').split('\n').filter(Boolean)).toHaveLength(2);
     expect(MAX_BYTES).toBe(1024 * 1024);
   });
 
   it('stamps lines with the real time by default', () => {
     const log = makeLogFile({ fs, dir: path.join(dir, 'logs') });
     log.write('warn', 'w');
-    expect(read('earn.log')).toMatch(/^\d{4}-\d\d-\d\dT[\d:.]+Z WARN {2}w\n$/);
+    expect(read('mvss.log')).toMatch(/^\d{4}-\d\d-\d\dT[\d:.]+Z WARN {2}w\n$/);
   });
 
   it('never throws when the disk refuses', () => {

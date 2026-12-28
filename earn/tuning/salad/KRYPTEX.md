@@ -21,7 +21,7 @@ before that, kept as the record; where it differs from the code, `earn/tuning/sa
   - The watcher tried to redirect the HeroMiners names with `/etc/hosts` and a local `socat` forward.
     `/etc/hosts` is read-only in Salad containers, so the box command stops before box.sh runs.
   - Salad boxes download the CLI from a GitHub release (`tuning/box.sh` pulls
-    `llmjob-earn-cli-linux` from `releases/download/$VER`), so a new CLI flag needs a release before
+    `mvss-cli-linux` from `releases/download/$VER`), so a new CLI flag needs a release before
     boxes can use it.
 - Unknown: whether Kryptex accepts our miner's protocol at all. Nobody has connected to it yet. The
   Claude cloud session that built the watcher can't reach port 7048. A machine with a GPU can.
