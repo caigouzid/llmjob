@@ -42,6 +42,10 @@ module.exports = {
     // above the clock its maker set, so what they answer when the addon has no
     // such calls, refuses or throws is held to the gate too.
     'src/main/gpuClockOffset.js',
+    // The Settings page's per-card power/fan/clock control. The NVML calls are
+    // native code, but every validation, fallback and partial-failure path in
+    // the JS shell is measurable and held to the same gate.
+    'src/main/gpuControl.js',
     // The Monero CPU miner's host: the pool socket and the worker process it
     // drives. The worker itself is C++ (earn/xmr-worker) and checks itself
     // against RandomX's test vectors, so the JS side is held to the gate.

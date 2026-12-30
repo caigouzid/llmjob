@@ -572,6 +572,66 @@ describe('the MVSS rename', () => {
       .toHaveBeenCalledWith({ openAtLogin: false, name: 'com.llmjob.earn' });
     ctx.fs.existsSync.mockImplementation(() => false);
   });
+
+  it('keeps migrating and logging when an old state file cannot be copied', () => {
+    const userData = '/tmp/userData';
+    const legacy = path.join(path.dirname(userData), 'llmjob-earn');
+    loadMain({
+      before(c) {
+        c.fs.existsSync.mockImplementation((p) => p === legacy || p === path.join(legacy, 'settings.json'));
+        c.fs.copyFileSync.mockImplementation(() => { throw new Error('locked'); });
+      },
+    });
+    expect(errorSpy).toHaveBeenCalledWith(expect.stringMatching(/could not carry forward settings\.json: locked/));
+  });
+
+  it('removes the old Linux autostart file after migration, and tolerates it missing', async () => {
+    const userData = '/tmp/userData';
+    const legacy = path.join(path.dirname(userData), 'llmjob-earn');
+    const migrated = (c, autostartExists) => {
+      c.fs.existsSync.mockImplementation((p) => (
+        p === legacy
+        || p === path.join(legacy, 'settings.json')
+        || (autostartExists && String(p).endsWith('llmjob-earn.desktop'))
+      ));
+    };
+
+    const present = await boot({ before(c) { migrated(c, true); } });
+    expect(present.fs.unlinkSync).toHaveBeenCalledWith(expect.stringMatching(/llmjob-earn\.desktop$/));
+
+    const missing = await boot({ before(c) { migrated(c, false); } });
+    expect(missing.fs.unlinkSync).not.toHaveBeenCalledWith(expect.stringMatching(/llmjob-earn\.desktop$/));
+  });
+
+  it('uses the old macOS LaunchAgent path after migration', async () => {
+    const userData = '/tmp/userData';
+    const legacy = path.join(path.dirname(userData), 'llmjob-earn');
+    const ctx = await boot({
+      platform: 'darwin',
+      before(c) {
+        c.fs.existsSync.mockImplementation((p) => p === legacy || p === path.join(legacy, 'settings.json'));
+      },
+    });
+    expect(ctx.fs.unlinkSync).not.toHaveBeenCalledWith(expect.stringMatching(/llmjob-earn\.desktop$/));
+  });
+
+  it('logs and continues when the old autostart file cannot be removed', async () => {
+    const userData = '/tmp/userData';
+    const legacy = path.join(path.dirname(userData), 'llmjob-earn');
+    const ctx = await boot({
+      before(c) {
+        c.fs.existsSync.mockImplementation((p) => (
+          p === legacy
+          || p === path.join(legacy, 'settings.json')
+          || String(p).endsWith('llmjob-earn.desktop')
+        ));
+        c.fs.unlinkSync.mockImplementation((p) => {
+          if (String(p).endsWith('llmjob-earn.desktop')) throw new Error('permission denied');
+        });
+      },
+    });
+    expect(ctx.sent('miner:log').some((l) => /could not remove the old start-with-computer entry: permission denied/.test(l.line))).toBe(true);
+  });
 });
 
 // ── boot / window lifecycle ──────────────────────────────────────────────────
@@ -869,6 +929,54 @@ describe('simple ipc handlers', () => {
     await ctx.invoke('settings:save', { endpoint: null });
     const last = ctx.fs.writeFileSync.mock.calls.filter(([file]) => String(file).startsWith(SETTINGS_PATH + '.')).pop();
     expect(JSON.parse(last[1]).endpoint).toBe('');
+
+    await ctx.invoke('settings:save');
+  });
+
+  it('gpu-control:list returns live card data with the saved per-card targets', async () => {
+    const ctx = loadMain();
+    ctx.fs.existsSync.mockImplementation((p) => p === SETTINGS_PATH);
+    ctx.fs.readFileSync.mockReturnValue('{"gpuControl":{"0":{"powerLimitW":220,"fanPercent":70,"coreClockMhz":null,"memClockMhz":null}}}');
+    const out = await ctx.invoke('gpu-control:list');
+    expect(out.settings).toEqual({
+      0: { powerLimitW: 220, fanPercent: 70, coreClockMhz: null, memClockMhz: null },
+    });
+    expect(Array.isArray(out.cards)).toBe(true);
+  });
+
+  it('gpu-control:apply validates input, persists per-card targets, and updates a live session', async () => {
+    const ctx = loadMain();
+    expect(await ctx.invoke('gpu-control:apply', 'x', {})).toEqual({ ok: false, errors: ['invalid GPU index'] });
+    expect(await ctx.invoke('gpu-control:apply', 0, { powerLimitW: 0 })).toEqual({
+      ok: false,
+      errors: ['invalid GPU control value: powerLimitW, fanPercent, coreClockMhz, memClockMhz'],
+    });
+
+    const input = { powerLimitW: 220, fanPercent: 70, coreClockMhz: null, memClockMhz: null };
+    await ctx.invoke('gpu-control:apply', 1, input);
+    ctx.emit('miner:start', { mode: 'llm' });
+    const out = await ctx.invoke('gpu-control:apply', 1, input);
+    expect(out.settings).toEqual({ 1: input });
+    expect(out.live).toHaveProperty('cards');
+    const write = ctx.fs.writeFileSync.mock.calls.filter(([file]) => String(file).startsWith(SETTINGS_PATH + '.')).pop();
+    expect(JSON.parse(write[1]).gpuControl).toEqual({ 1: input });
+    ctx.emit('miner:stop');
+  });
+
+  it('logs success and failure when saved GPU controls are restored at startup', async () => {
+    const ctx = await boot({
+      before() {
+        const gpuControl = require('../src/main/gpuControl');
+        jest.spyOn(gpuControl, 'loadAddon').mockReturnValue({});
+        jest.spyOn(gpuControl, 'applySaved').mockReturnValue([
+          { index: 0, ok: true, errors: [] },
+          { index: 1, ok: false, errors: ['fan unsupported'] },
+        ]);
+      },
+    });
+    const lines = ctx.sent('miner:log').map((l) => l.line);
+    expect(lines).toContain('gpu 0 control settings applied');
+    expect(lines).toContain('gpu 1 control: fan unsupported');
   });
 
   // The pool and server name an option that exists: the saved ones, else

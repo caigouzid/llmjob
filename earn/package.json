@@ -36,6 +36,8 @@
     "esbuild": "^0.28.1",
     "jest": "^30.0.5",
     "jest-environment-jsdom": "^30.4.1",
+    "node-addon-api": "^1.7.2",
+    "node-gyp": "^13.2.0",
     "postject": "^1.0.0-alpha.6"
   },
   "build": {

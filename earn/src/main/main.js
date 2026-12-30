@@ -59,6 +59,7 @@ const earnings = require('../shared/earnings');
 const format = require('../shared/format');
 const appPrefs = require('../shared/appPrefs');
 const autostart = require('../shared/autostart');
+const gpuControl = require('./gpuControl');
 
 // The id the installer gives the Start menu shortcut (build.appId in
 // package.json). Windows shows a notification only from an app whose id matches
@@ -819,6 +820,32 @@ ipcMain.handle('config:get', () => {
   };
 });
 ipcMain.handle('gpu:detect', () => detectGpu());
+// Settings → GPU Control: live readings plus the saved per-card targets. The
+// addon answers ok:false with no cards on a rig with no NVIDIA driver, so the
+// section can say so instead of disappearing only on some machines.
+ipcMain.handle('gpu-control:list', () => Object.assign(
+  gpuControl.list(),
+  { settings: Object.assign({}, loadSettings().gpuControl) },
+));
+ipcMain.handle('gpu-control:apply', (_e, index, input) => {
+  const ix = Number(index);
+  if (!gpuControl.validIndex(ix)) return { ok: false, errors: ['invalid GPU index'] };
+  const normalized = gpuControl.normalizeControl(input);
+  if (!normalized.ok) return { ok: false, errors: [normalized.error] };
+  const result = gpuControl.applyControl(gpuControl.loadAddon(), ix, normalized.control);
+  const saved = loadSettings();
+  const controls = Object.assign({}, saved.gpuControl);
+  controls[String(ix)] = normalized.control;
+  persistSettings(Object.assign({}, saved, { gpuControl: controls }));
+  // An idle pause/resume replays the START's settings and saves them; keep the
+  // controls there too so that replay cannot erase a change made while mining.
+  const session = ctx.session;
+  if (session) session.settings = Object.assign({}, session.settings, { gpuControl: controls });
+  return Object.assign({}, result, {
+    settings: controls,
+    live: gpuControl.list(),
+  });
+});
 ipcMain.handle('region:detect', () => detectRegion());
 ipcMain.handle('balance:get', (_e, address, pool) => fetchBalance(address, liveEcon.PRL_USD, pool));
 ipcMain.handle('xmr:balance', (_e, address, pool) => fetchXmrBalance(address, pool));
@@ -893,6 +920,16 @@ app.whenReady().then(async () => {
   removeLegacyLoginItem();
   // Point the login item at this install, if an update moved or renamed it.
   refreshLoginItem();
+  // GPU driver settings do not reliably survive a reboot, so the per-card
+  // targets saved in Settings are applied again on every launch. A permission
+  // or unsupported-control failure is only logged: mining must still start.
+  for (const applied of gpuControl.applySaved(gpuControl.loadAddon(), loadSettings().gpuControl)) {
+    if (applied.ok) {
+      send('miner:log', { level: 'info', line: 'gpu ' + applied.index + ' control settings applied' });
+    } else {
+      send('miner:log', { level: 'error', line: 'gpu ' + applied.index + ' control: ' + applied.errors.join('; ') });
+    }
+  }
   // Not on macOS: Squirrel.Mac checks the downloaded bundle's signature against
   // the running app's, and this build carries only an ad-hoc one, so wiring the
   // updater there buys a periodic download that always ends in an error bar the

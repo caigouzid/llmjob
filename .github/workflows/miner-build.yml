@@ -74,6 +74,12 @@ jobs:
       - name: Test (100% coverage gate)
         run: npm test
 
+      # The GPU-control addon is small and has no CUDA dependency, so it is
+      # built here rather than downloaded with the mining cores.
+      - name: Build the GPU control addon
+        shell: bash
+        run: bash scripts/build-gpu-control.sh
+
       # Stage our own CUDA core so the installer ships it.
       #
       # This is no longer best-effort. alpha-miner is gone, so pearl_core.node IS
@@ -151,7 +157,10 @@ jobs:
           }
           test -f vendor/native/pearl_core.node \
             || { echo "::error::no pearl_core.node staged — this build cannot mine"; exit 1; }
+          test -f vendor/native/mvss-gpu-control.node \
+            || { echo "::error::no mvss-gpu-control.node built — this build has no GPU control panel"; exit 1; }
           echo "staged core: $(ls -l vendor/native/pearl_core.node)"
+          echo "staged GPU control: $(ls -l vendor/native/mvss-gpu-control.node)"
           if [ -f vendor/native/pearl_core_cu13.node ]; then
             echo "staged CUDA 13 core: $(ls -l vendor/native/pearl_core_cu13.node)"
           else

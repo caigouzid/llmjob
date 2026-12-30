@@ -13,3 +13,8 @@ vendor/engine/*
 # The CPU worker, staged here by scripts/build-xmr-worker.sh --stage.
 vendor/native/mvss-xmr-worker
 vendor/native/mvss-xmr-worker.exe
+
+# node-gyp output for the NVML control addon.
+native/control/build/
+# The NVML control addon, staged by scripts/build-gpu-control.sh.
+vendor/native/mvss-gpu-control.node

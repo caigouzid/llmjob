@@ -83,6 +83,8 @@ function makeFullApi() {
       defaults: { region: 'us2', worker: 'this-rig' },
     }),
     detectGpu: jest.fn().mockResolvedValue('RTX 4090'),
+    listGpuControl: jest.fn().mockResolvedValue({ ok: true, cards: [], settings: {} }),
+    applyGpuControl: jest.fn().mockResolvedValue({ ok: true, errors: [], settings: {}, live: { ok: true, cards: [] } }),
     detectRegion: jest.fn().mockResolvedValue('eu1'),
     getBalance: jest.fn().mockResolvedValue({ earned: 1234.5678, usd: 12.3 }),
     getLlmStatus: jest.fn().mockResolvedValue(null),
@@ -222,6 +224,160 @@ describe('boot with the full bridge', () => {
     expect($('api-model-meta').textContent).toBe('');
   });
 
+  it('renders every NVIDIA card in GPU Control and applies one card independently', async () => {
+    const { api } = makeFullApi();
+    const card = (index, name) => ({
+      index, name, tempC: 61 + index, powerW: 180, powerLimitW: 250, powerMinW: 100, powerMaxW: 300,
+      fanPercent: 55, coreClockMhz: 2500, memClockMhz: 13001, coreMaxClockMhz: 3000, memMaxClockMhz: 14001,
+    });
+    const cards = [card(0, 'NVIDIA GeForce RTX 5070'), card(1, 'NVIDIA GeForce RTX 5070')];
+    const saved0 = { powerLimitW: 220, fanPercent: 70, coreClockMhz: 2200, memClockMhz: 7001 };
+    api.getSettings.mockResolvedValue({
+      address: ADDR, worker: 'w1', region: 'us2', regionSaved: true, gpuControl: { 0: saved0 },
+    });
+    api.listGpuControl.mockResolvedValue({ ok: true, cards, settings: { 0: saved0 } });
+    api.applyGpuControl.mockResolvedValue({
+      ok: true,
+      errors: [],
+      settings: { 0: saved0, 1: { powerLimitW: 210, fanPercent: 75, coreClockMhz: 2100, memClockMhz: 7001 } },
+      live: { ok: true, cards },
+    });
+    await boot({ api });
+
+    const rows = $('gpu-control-list').querySelectorAll('.gpu-card');
+    expect(rows).toHaveLength(2);
+    expect(rows[0].textContent).toContain('GPU 0 · NVIDIA GeForce RTX 5070');
+    expect(rows[0].querySelector('.gpu-card-readings').textContent).toContain('fan 55%');
+    expect(rows[0].querySelector('[data-gpu-field="powerLimitW"]').value).toBe('220');
+    expect(rows[1].querySelector('[data-gpu-field="powerLimitW"]').value).toBe('');
+
+    setInput(rows[1].querySelector('[data-gpu-field="powerLimitW"]'), '210');
+    setInput(rows[1].querySelector('[data-gpu-field="fanPercent"]'), '75');
+    setInput(rows[1].querySelector('[data-gpu-field="coreClockMhz"]'), '2100');
+    setInput(rows[1].querySelector('[data-gpu-field="memClockMhz"]'), '7001');
+    click(rows[1].querySelector('.gpu-actions .chip'));
+    await flush();
+
+    expect(api.applyGpuControl).toHaveBeenCalledWith(1, {
+      powerLimitW: 210,
+      fanPercent: 75,
+      coreClockMhz: 2100,
+      memClockMhz: 7001,
+    });
+    expect(rows[1].querySelector('.gpu-card-status').textContent).toContain('Applied');
+
+    click(rows[1].querySelectorAll('.gpu-actions .chip')[1]);
+    await flush();
+    expect(api.applyGpuControl).toHaveBeenLastCalledWith(1, {
+      powerLimitW: null,
+      fanPercent: null,
+      coreClockMhz: null,
+      memClockMhz: null,
+    });
+    expect(rows[1].querySelector('[data-gpu-field="powerLimitW"]').value).toBe('');
+
+    setInput(rows[1].querySelector('[data-gpu-field="powerLimitW"]'), '1.5');
+    click(rows[1].querySelector('.gpu-actions .chip'));
+    expect(rows[1].querySelector('.gpu-card-status').textContent).toContain('whole numbers');
+
+    delete api.applyGpuControl;
+    setInput(rows[1].querySelector('[data-gpu-field="powerLimitW"]'), '220');
+    click(rows[1].querySelector('.gpu-actions .chip'));
+    expect(rows[1].querySelector('.gpu-card-status').textContent).toContain('whole numbers');
+  });
+
+  it('handles GPU control empty answers, driver failures and IPC rejection', async () => {
+    const { api } = makeFullApi();
+    const cards = [{
+      index: 0, name: 'RTX 5070', tempC: null, powerW: 181.25, powerLimitW: 250,
+      powerMinW: null, powerMaxW: null, fanPercent: null, coreClockMhz: 2500.5, memClockMhz: null,
+    }];
+    api.listGpuControl.mockResolvedValue({ ok: true, cards, settings: {} });
+    await boot({ api });
+    const row = $('gpu-control-list').querySelector('.gpu-card');
+    expect(row.querySelector('.gpu-card-readings').textContent).toContain('— ·');
+    expect(row.querySelector('.gpu-card-readings').textContent).toContain('181.3W');
+    expect(row.querySelector('.gpu-card-clocks').textContent).toContain('2500.5 MHz');
+
+    const apply = row.querySelector('.gpu-actions .chip');
+    api.applyGpuControl.mockResolvedValueOnce(null);
+    click(apply);
+    await flush();
+    expect(row.querySelector('.gpu-card-status').textContent).toBe('Applying…');
+
+    api.applyGpuControl.mockResolvedValueOnce({ ok: false });
+    click(apply);
+    await flush();
+    expect(row.querySelector('.gpu-card-status').textContent).toBe('');
+    expect(row.querySelector('.gpu-card-status').classList.contains('err')).toBe(true);
+
+    api.applyGpuControl.mockRejectedValueOnce(new Error('administrator rights required'));
+    click(apply);
+    await flush();
+    expect(row.querySelector('.gpu-card-status').textContent).toBe('administrator rights required');
+
+    api.applyGpuControl.mockRejectedValueOnce(null);
+    click(apply);
+    await flush();
+    expect(row.querySelector('.gpu-card-status').textContent).toBe('Could not apply the GPU settings');
+  });
+
+  it('shows GPU control empty and error states, refreshes readings, and survives IPC failure', async () => {
+    const { api } = makeFullApi();
+    api.listGpuControl.mockResolvedValueOnce(null);
+    await boot({ api });
+    expect($('gpu-control-list').textContent).toContain('No NVIDIA GPU');
+    expect($('gpu-control-note').textContent).toContain('Blank plus Apply');
+
+    const card = {
+      index: 0, name: 'RTX 5070', tempC: 60, powerW: 180, powerLimitW: 250,
+      powerMinW: 100, powerMaxW: 300, fanPercent: 50, coreClockMhz: 2400, memClockMhz: 13001,
+    };
+    api.listGpuControl.mockResolvedValue({ ok: true, cards: [card], settings: {} });
+    click($('gpu-control-refresh'));
+    await flush();
+    const row = $('gpu-control-list').querySelector('.gpu-card');
+    expect(row.querySelector('.gpu-card-readings').textContent).toContain('fan 50%');
+
+    card.fanPercent = 61;
+    click($('gpu-control-refresh'));
+    await flush();
+    expect(row.querySelector('.gpu-card-readings').textContent).toContain('fan 61%');
+
+    row.remove();
+    click($('gpu-control-refresh'));
+    await flush();
+    expect($('gpu-control-list').querySelector('.gpu-card')).toBeNull();
+
+    api.listGpuControl.mockRejectedValueOnce(new Error('NVML missing'));
+    click($('gpu-control-refresh'));
+    await flush();
+    expect($('gpu-control-note').textContent).toContain('NVML missing');
+    expect($('gpu-control-list').textContent).toContain('NVML missing');
+
+    api.listGpuControl.mockRejectedValueOnce(null);
+    click($('gpu-control-refresh'));
+    await flush();
+    expect($('gpu-control-list').textContent).toContain('GPU control is unavailable');
+  });
+
+  it('tolerates a document without the GPU control nodes and polls while Settings is open', async () => {
+    const { api } = makeFullApi();
+    api.listGpuControl.mockResolvedValue({ ok: true, cards: [], settings: {} });
+    await boot({
+      api,
+      mutate: () => {
+        document.getElementById('gpu-control-list').remove();
+        document.getElementById('gpu-control-refresh').remove();
+      },
+    });
+    click($('btn-settings'));
+    api.listGpuControl.mockClear();
+    jest.advanceTimersByTime(5000);
+    await flush();
+    expect(api.listGpuControl).toHaveBeenCalled();
+  });
+
   // The window lives on in the tray for weeks, with a line for every accepted
   // share. The Logs view used to keep every one of them.
   it('keeps the last 2,000 log lines', async () => {
@@ -339,6 +495,54 @@ describe('boot with the full bridge', () => {
     jest.advanceTimersByTime(400);
     click($('btn-start'));
     expect(api.startMiner).toHaveBeenLastCalledWith(expect.objectContaining({ endpoint: 'ssl://pool.example:4444' }));
+  });
+
+  it('restores a saved preset endpoint as that pool and server', async () => {
+    const { api } = makeFullApi();
+    api.getSettings.mockResolvedValue({
+      address: ADDR, worker: 'w1', region: 'eu1', regionSaved: true, pool: 'herominers',
+      endpoint: 'us2.pearl.herominers.com:1200',
+    });
+    await boot({ api });
+    expect($('set-pool').value).toBe('us2.pearl.herominers.com:1200');
+    expect($('pool-name').textContent).toBe('HeroMiners · ');
+    click($('btn-start'));
+    expect(api.startMiner).toHaveBeenLastCalledWith(expect.objectContaining({
+      endpoint: '', pool: 'herominers', region: 'us2',
+    }));
+  });
+
+  it('saves a preset as no override, uses the machine worker, and tolerates save failure', async () => {
+    const { api } = makeFullApi();
+    await boot({ api });
+    setInput($('set-worker'), '');
+    setInput($('set-pool'), 'us2.pearl.herominers.com:1200');
+    jest.advanceTimersByTime(400);
+    expect(api.saveSettings).toHaveBeenLastCalledWith({
+      endpoint: '', pool: 'herominers', region: 'us2', worker: 'this-rig',
+    });
+
+    api.saveSettings.mockRejectedValueOnce(new Error('disk full'));
+    setInput($('set-pool'), 'stratum+ssl://pool.example:4444');
+    jest.advanceTimersByTime(400);
+    await flush();
+
+    delete api.saveSettings;
+    setInput($('set-pool'), 'stratum+ssl://other.example:4444');
+    jest.advanceTimersByTime(400);
+    await flush();
+  });
+
+  it('starts with no endpoint when an invalid edit has never been saved', async () => {
+    const { api } = makeFullApi();
+    await boot({ api });
+    setInput($('set-pool'), 'not-a-pool');
+    click($('btn-start'));
+    expect(api.startMiner).toHaveBeenLastCalledWith(expect.objectContaining({ endpoint: '' }));
+    click($('btn-stop'));
+    setInput($('set-pool'), '');
+    click($('btn-start'));
+    expect(api.startMiner).toHaveBeenLastCalledWith(expect.objectContaining({ endpoint: '' }));
   });
 
   // A fresh install has no region of its own yet, so it takes the nearest.
@@ -665,7 +869,7 @@ describe('boot with the full bridge', () => {
     click($('btn-start'));
     expect(api.startMiner).toHaveBeenCalledWith({
       endpoint: '', address: ADDR, worker: 'w1', region: 'us2', mode: 'auto', mdlAddress: '', shareLlm: false,
-      cpuMining: false, xmrAddress: '', cpuThreads: 0, pool: 'herominers',
+      cpuMining: false, xmrAddress: '', cpuThreads: 0, pool: 'herominers', gpuControl: {},
     });
     expect($('addr-static').hidden).toBe(false);
     expect($('addr-static').textContent).toBe(ADDR);
@@ -755,7 +959,7 @@ describe('boot with the full bridge', () => {
     // 'mining', a run without the LLM that nobody chose.
     expect(api.startMiner).toHaveBeenLastCalledWith({
       endpoint: '', address: ADDR, worker: 'this-rig', region: 'us2', mode: 'auto', mdlAddress: '', shareLlm: false,
-      cpuMining: false, xmrAddress: '', cpuThreads: 0, pool: 'herominers',
+      cpuMining: false, xmrAddress: '', cpuThreads: 0, pool: 'herominers', gpuControl: {},
     });
     // A new run forgets the last run's card, so an engine that names none (an
     // older core, or a rig with no CUDA device list to report) shows the detected

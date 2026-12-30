@@ -42,6 +42,7 @@
     // settings
     modeSeg: $('mode-seg'), modeHint: $('mode-hint'),
     setWorker: $('set-worker'), setPool: $('set-pool'), poolName: $('pool-name'), poolEndpoints: $('pool-endpoints'),
+    gpuControlList: $('gpu-control-list'), gpuControlRefresh: $('gpu-control-refresh'), gpuControlNote: $('gpu-control-note'),
     setShare: $('set-share'), shareNote: $('share-note'),
     appVersion: $('app-version'), btnCheckUpdate: $('btn-check-update'), updateCheckLabel: $('update-check-label'), updateStatus: $('update-status'),
     prefTray: $('pref-tray'), prefStartup: $('pref-startup'), prefIdle: $('pref-idle'),
@@ -99,6 +100,9 @@
     // computer can do; `cpuView` the CPU line main last sent.
     cpuMining: false, xmrAddress: '', xmrOk: false, xmrChecking: false, xmrError: null, xmrBalance: null, xmrUsd: null, cpuThreads: 0,
     cpu: null, cpuView: null,
+    // Settings → GPU Control: saved per-card targets and the live cards main
+    // last returned. Keys are nvidia-smi/NVML indices as strings.
+    gpuControl: {}, gpuCards: [],
   };
 
   const BAL_REFRESH_MS = 60000; // re-poll the pool balance once a minute
@@ -162,6 +166,7 @@
     // ← Back and the tabs relabel it too.
     el.btnLogs.textContent = v === 'logs' ? 'CLOSE LOGS' : 'VIEW LOGS';
     if (v === 'chat' && state.llm.ready) setTimeout(() => el.chatInput.focus(), 0);
+    if (v === 'settings') refreshGpuControl();
     if (v === 'logs') el.logTerm.scrollTop = el.logTerm.scrollHeight;
   }
 
@@ -965,6 +970,172 @@
     el.logTerm.scrollTop = el.logTerm.scrollHeight;
   }
 
+  // ── GPU Control (Settings): per-card power, fan and clock targets ───────
+  let gpuControlSignature = '';
+
+  function gpuNum(v, suffix) {
+    return v === null || v === undefined || Number.isNaN(Number(v)) ? '—' : Number(v).toFixed(Number(v) % 1 ? 1 : 0) + suffix;
+  }
+
+  function gpuInputNumber(input) {
+    const text = input.value.trim();
+    if (!text) return null;
+    const n = Number(text);
+    return Number.isInteger(n) ? n : NaN;
+  }
+
+  function gpuControlFromRow(row) {
+    const control = {};
+    for (const key of ['powerLimitW', 'fanPercent', 'coreClockMhz', 'memClockMhz']) {
+      control[key] = gpuInputNumber(row.querySelector('[data-gpu-field="' + key + '"]'));
+    }
+    return control;
+  }
+
+  function gpuControlInvalid(control) {
+    return Object.keys(control).some((key) => Number.isNaN(control[key]));
+  }
+
+  function gpuStatus(row, text, error) {
+    const status = row.querySelector('.gpu-card-status');
+    status.textContent = text || '';
+    status.classList.toggle('err', !!error);
+  }
+
+  function updateGpuReadings(row, card) {
+    row.querySelector('.gpu-card-readings').textContent =
+      gpuNum(card.tempC, '°C') + ' · ' + gpuNum(card.powerW, 'W') + ' / ' + gpuNum(card.powerLimitW, 'W')
+      + ' · fan ' + gpuNum(card.fanPercent, '%');
+    row.querySelector('.gpu-card-clocks').textContent =
+      'core ' + gpuNum(card.coreClockMhz, ' MHz') + ' · memory ' + gpuNum(card.memClockMhz, ' MHz')
+      + ' · power range ' + gpuNum(card.powerMinW, '–') + gpuNum(card.powerMaxW, 'W');
+  }
+
+  function gpuCardRow(card) {
+    const row = document.createElement('div');
+    row.className = 'gpu-card';
+    row.dataset.index = String(card.index);
+    const head = document.createElement('div');
+    head.className = 'gpu-card-head';
+    const name = document.createElement('span');
+    name.className = 'gpu-card-name';
+    name.textContent = 'GPU ' + card.index + ' · ' + card.name;
+    name.title = name.textContent;
+    const readings = document.createElement('span');
+    readings.className = 'gpu-card-readings';
+    head.appendChild(name);
+    head.appendChild(readings);
+    const clocks = document.createElement('div');
+    clocks.className = 'gpu-card-clocks';
+    const controls = document.createElement('div');
+    controls.className = 'gpu-controls';
+    const fields = [
+      ['powerLimitW', 'Power W'],
+      ['fanPercent', 'Fan %'],
+      ['coreClockMhz', 'Core MHz'],
+      ['memClockMhz', 'Memory MHz'],
+    ];
+    const saved = state.gpuControl[String(card.index)] || {};
+    for (const [key, label] of fields) {
+      const wrap = document.createElement('label');
+      wrap.className = 'gpu-field';
+      const span = document.createElement('span');
+      span.textContent = label;
+      const input = document.createElement('input');
+      input.className = 'rv-input gpu-input';
+      input.type = 'text';
+      input.inputMode = 'numeric';
+      input.setAttribute('data-gpu-field', key);
+      input.value = saved[key] === null || saved[key] === undefined ? '' : String(saved[key]);
+      wrap.appendChild(span);
+      wrap.appendChild(input);
+      controls.appendChild(wrap);
+    }
+    const actions = document.createElement('div');
+    actions.className = 'gpu-actions';
+    const apply = document.createElement('button');
+    apply.className = 'chip';
+    apply.type = 'button';
+    apply.textContent = 'Apply';
+    const reset = document.createElement('button');
+    reset.className = 'chip';
+    reset.type = 'button';
+    reset.textContent = 'Auto';
+    actions.appendChild(apply);
+    actions.appendChild(reset);
+    controls.appendChild(actions);
+    const status = document.createElement('div');
+    status.className = 'gpu-card-status';
+    row.appendChild(head);
+    row.appendChild(clocks);
+    row.appendChild(controls);
+    row.appendChild(status);
+    updateGpuReadings(row, card);
+
+    const send = (control) => {
+      if (!api.applyGpuControl) return;
+      if (gpuControlInvalid(control)) {
+        gpuStatus(row, 'Use whole numbers, or leave a box blank for the driver default.', true);
+        return;
+      }
+      gpuStatus(row, 'Applying…');
+      Promise.resolve(api.applyGpuControl(card.index, control)).then((result) => {
+        if (!result) return;
+        state.gpuControl = result.settings || state.gpuControl;
+        state.gpuControl[String(card.index)] = control;
+        if (result.live) renderGpuControl(Object.assign({}, result.live, { settings: state.gpuControl }));
+        gpuStatus(row, result.ok ? 'Applied. It is saved and will be applied again at startup.' : (result.errors || []).join('; '), !result.ok);
+      }).catch((e) => gpuStatus(row, e && e.message ? e.message : 'Could not apply the GPU settings', true));
+    };
+    apply.addEventListener('click', () => send(gpuControlFromRow(row)));
+    reset.addEventListener('click', () => {
+      row.querySelectorAll('[data-gpu-field]').forEach((input) => { input.value = ''; });
+      send({ powerLimitW: null, fanPercent: null, coreClockMhz: null, memClockMhz: null });
+    });
+    return row;
+  }
+
+  function renderGpuControl(data) {
+    if (!el.gpuControlList) return;
+    const d = data || {};
+    if (d.settings) state.gpuControl = d.settings;
+    const cards = Array.isArray(d.cards) ? d.cards : [];
+    state.gpuCards = cards;
+    el.gpuControlNote.textContent = d.error
+      ? d.error + '. Power and clock changes can need administrator rights.'
+      : 'Power and clock changes can need administrator rights. Blank plus Apply resets that control to the driver default.';
+    if (!cards.length) {
+      gpuControlSignature = '';
+      el.gpuControlList.innerHTML = '';
+      const empty = document.createElement('div');
+      empty.className = 'gpu-control-empty';
+      empty.textContent = d.error || 'No NVIDIA GPU was found. Fan, power and frequency controls appear here on an NVIDIA rig.';
+      el.gpuControlList.appendChild(empty);
+      return;
+    }
+    const signature = cards.map((card) => card.index + ':' + card.name).join('|');
+    if (signature !== gpuControlSignature) {
+      gpuControlSignature = signature;
+      el.gpuControlList.innerHTML = '';
+      cards.forEach((card) => el.gpuControlList.appendChild(gpuCardRow(card)));
+      return;
+    }
+    cards.forEach((card) => {
+      const row = el.gpuControlList.querySelector('.gpu-card[data-index="' + card.index + '"]');
+      if (row) updateGpuReadings(row, card);
+    });
+  }
+
+  function refreshGpuControl() {
+    if (!api.listGpuControl) return Promise.resolve();
+    return Promise.resolve(api.listGpuControl()).then(renderGpuControl).catch((e) => renderGpuControl({
+      ok: false,
+      cards: [],
+      error: e && e.message ? e.message : 'GPU control is unavailable',
+      settings: state.gpuControl,
+    }));
+  }
+
   // ── Background (Settings): tray, start with the computer, idle-only ──────
   function renderPrefs(p) {
     if (!p) return;
@@ -991,7 +1162,7 @@
   // endpoint. Lower-cased only for comparison and storage; pool hostnames are
   // case-insensitive.
   function normalizePoolEndpoint(raw) {
-    const typed = String(raw == null ? '' : raw).trim();
+    const typed = String(raw).trim();
     const tlsScheme = /^(stratum\+ssl|stratum\+tls|ssl|tls):\/\//i;
     const plainScheme = /^(stratum\+tcp|stratum|tcp):\/\//i;
     const tls = tlsScheme.test(typed);
@@ -1008,7 +1179,7 @@
   }
 
   function endpointForChoice(pool, region) {
-    const byPool = (state.endpointChoicesByPool || {})[pool] || {};
+    const byPool = state.endpointChoicesByPool[pool] || {};
     if (byPool[region]) return byPool[region];
     if (pool === 'kryptex') return 'prl-' + region + '.kryptex.network:7048';
     return region + '.pearl.herominers.com:1200';
@@ -1042,7 +1213,7 @@
   function poolChoice() {
     const choice = endpointPoolChoice(el.setPool.value);
     if (choice) return { pool: choice.pool, region: choice.region };
-    return { pool: state.pool, region: state.region || state.defaultRegion };
+    return { pool: state.pool, region: state.region };
   }
 
   // The pool's name in front of the address. A valid address that is not one
@@ -1105,7 +1276,7 @@
     // actually saved, rather than deleting it by omitting the key.
     const override = endpointValid(endpoint)
       ? (endpointChoice(endpoint) ? '' : endpoint)
-      : (typed ? state.savedEndpoint || '' : '');
+      : (typed ? state.savedEndpoint : '');
     return {
       endpoint: override,
       address: state.address.trim(),
@@ -1122,6 +1293,9 @@
       xmrAddress: state.xmrAddress.trim(),
       cpuThreads: state.cpuThreads,
       pool: choice.pool,
+      // START rewrites settings.json from this object. GPU Control is saved
+      // when Apply is clicked, and rides along here so START does not erase it.
+      gpuControl: state.gpuControl,
     };
   }
 
@@ -1236,6 +1410,7 @@
     el.prefTray.addEventListener('change', () => savePref({ closeToTray: el.prefTray.checked }));
     el.prefStartup.addEventListener('change', () => savePref({ runAtStartup: el.prefStartup.checked }));
     el.prefIdle.addEventListener('change', () => savePref({ mineWhenIdle: el.prefIdle.checked }));
+    if (el.gpuControlRefresh) el.gpuControlRefresh.addEventListener('click', refreshGpuControl);
     el.updateBarBtn.addEventListener('click', () => { if (api.installUpdate) api.installUpdate(); });
     el.btnCheckUpdate.addEventListener('click', () => {
       if (updateReady) { if (api.installUpdate) api.installUpdate(); return; }
@@ -1412,6 +1587,7 @@
       el.addrInput.value = state.address;
       state.mdlAddress = s.mdlAddress || '';
       state.shareLlm = s.shareLlm === true;
+      state.gpuControl = s.gpuControl && typeof s.gpuControl === 'object' && !Array.isArray(s.gpuControl) ? s.gpuControl : {};
       state.xmrAddress = s.xmrAddress || '';
       state.cpuMining = !!state.xmrAddress.trim();
       state.xmrChecking = state.cpuMining;
@@ -1465,6 +1641,8 @@
         if (!state.mining) showDevice(gpu);
       }
     }
+    refreshGpuControl();
+    setInterval(() => { if (state.view === 'settings') refreshGpuControl(); }, 5000);
     // Only a fresh install picks the nearest region. A saved one is the user's
     // choice: detection used to replace it on every launch, and the next START
     // saved the replacement. Offline at login, that was the US fallback.
