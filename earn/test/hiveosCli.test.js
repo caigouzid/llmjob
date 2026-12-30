@@ -22,21 +22,21 @@ beforeEach(() => {
   jest.resetAllMocks();
   downloadFile.mockResolvedValue(undefined);
   tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'hivecli-'));
-  dir = path.join(tmp, 'llmjob-earn');
+  dir = path.join(tmp, 'mvss');
   fs.mkdirSync(dir);
-  conf = path.join(dir, 'llmjob-earn.conf');
+  conf = path.join(dir, 'mvss.conf');
   fs.writeFileSync(path.join(dir, 'h-manifest.conf'),
-    'CUSTOM_NAME=llmjob-earn\nCUSTOM_VERSION=0.6.9\nCUSTOM_CONFIG_FILENAME=' + conf + '\n');
-  fs.writeFileSync(conf, '--address prl1pabc --stats-file /run/hive/llmjob-earn-stats.json\n');
-  fs.writeFileSync(path.join(dir, 'llmjob-earn-cli-linux'), 'old binary');
+    'CUSTOM_NAME=mvss\nCUSTOM_VERSION=0.6.9\nCUSTOM_CONFIG_FILENAME=' + conf + '\n');
+  fs.writeFileSync(conf, '--address prl1pabc --stats-file /run/hive/mvss-stats.json\n');
+  fs.writeFileSync(path.join(dir, 'mvss-cli-linux'), 'old binary');
 });
 afterEach(() => {
   fs.rmSync(tmp, { recursive: true, force: true });
 });
 
 const read = (f) => fs.readFileSync(f, 'utf8');
-const PLAN = { currentVersion: '0.6.9', latestVersion: '0.7.0', packageUrl: 'https://dl/llmjob-earn-0.7.0.tar.gz' };
-const EXEC = () => path.join(dir, 'llmjob-earn-cli-linux');
+const PLAN = { currentVersion: '0.6.9', latestVersion: '0.7.0', packageUrl: 'https://dl/mvss-0.7.0.tar.gz' };
+const EXEC = () => path.join(dir, 'mvss-cli-linux');
 
 // tar unpacks a package of `version` into the folder after -C; the new CLI says
 // `said` to --version.
@@ -44,10 +44,10 @@ function stubPackage({ version = '0.7.0', said = '0.7.0\n', tar } = {}) {
   spawnSync.mockImplementation((cmd, args) => {
     if (cmd === 'tar') {
       if (tar) return tar;
-      const into = path.join(args[args.indexOf('-C') + 1], 'llmjob-earn');
+      const into = path.join(args[args.indexOf('-C') + 1], 'mvss');
       fs.mkdirSync(into, { recursive: true });
       if (version) fs.writeFileSync(path.join(into, 'h-manifest.conf'), 'CUSTOM_VERSION=' + version + '\n');
-      fs.writeFileSync(path.join(into, 'llmjob-earn-cli-linux'), 'new binary');
+      fs.writeFileSync(path.join(into, 'mvss-cli-linux'), 'new binary');
       return { status: 0, stdout: '', stderr: '' };
     }
     return typeof said === 'object' ? said : { status: 0, stdout: said, stderr: '' };
@@ -63,7 +63,7 @@ describe('isHiveos and packageDir', () => {
   });
 
   test('the package is the folder the binary is in', () => {
-    expect(hive.packageDir('/hive/miners/custom/llmjob-earn/llmjob-earn-cli-linux')).toBe(path.dirname('/hive/miners/custom/llmjob-earn/llmjob-earn-cli-linux'));
+    expect(hive.packageDir('/hive/miners/custom/mvss/mvss-cli-linux')).toBe(path.dirname('/hive/miners/custom/mvss/mvss-cli-linux'));
     expect(hive.packageDir()).toBe(path.dirname(process.execPath));
   });
 });
@@ -138,7 +138,7 @@ describe('trial and skip files', () => {
   test('confirmTrial drops the trial and the old folder', () => {
     fs.writeFileSync(path.join(dir, '.update-trial'), 'UPDATE_TO=0.7.0\n');
     fs.mkdirSync(dir + '.prev');
-    fs.writeFileSync(path.join(dir + '.prev', 'llmjob-earn-cli-linux'), 'old');
+    fs.writeFileSync(path.join(dir + '.prev', 'mvss-cli-linux'), 'old');
     hive.confirmTrial(dir);
     expect(fs.existsSync(path.join(dir, '.update-trial'))).toBe(false);
     expect(fs.existsSync(dir + '.prev')).toBe(false);
@@ -150,30 +150,30 @@ describe('trial and skip files', () => {
 
 describe('cleanStaging', () => {
   test('removes what an update killed half way left, and nothing else', () => {
-    fs.mkdirSync(path.join(tmp, '.llmjob-earn-update-123'));
-    fs.writeFileSync(path.join(tmp, '.llmjob-earn-update-123.tar.gz'), 'partial');
+    fs.mkdirSync(path.join(tmp, '.mvss-update-123'));
+    fs.writeFileSync(path.join(tmp, '.mvss-update-123.tar.gz'), 'partial');
     fs.mkdirSync(path.join(tmp, 'other-miner'));
     hive.cleanStaging(dir);
-    expect(fs.readdirSync(tmp).sort()).toEqual(['llmjob-earn', 'other-miner']);
+    expect(fs.readdirSync(tmp).sort()).toEqual(['mvss', 'other-miner']);
   });
 
   test('a parent it cannot list is left alone', () => {
-    expect(() => hive.cleanStaging(path.join(tmp, 'missing', 'llmjob-earn'))).not.toThrow();
+    expect(() => hive.cleanStaging(path.join(tmp, 'missing', 'mvss'))).not.toThrow();
   });
 });
 
 describe('stagePackage', () => {
-  const stage = () => path.join(tmp, '.llmjob-earn-update-42');
+  const stage = () => path.join(tmp, '.mvss-update-42');
   const opts = () => ({ pid: 42, execPath: EXEC(), now: () => 1700000000000 });
 
   test('unpacks beside the package, checks it, carries the config and starts a trial', async () => {
     stubPackage();
     const fresh = await hive.stagePackage(PLAN, dir, opts());
-    expect(fresh).toBe(path.join(stage(), 'llmjob-earn'));
+    expect(fresh).toBe(path.join(stage(), 'mvss'));
     expect(downloadFile).toHaveBeenCalledWith(PLAN.packageUrl, stage() + '.tar.gz');
     expect(spawnSync).toHaveBeenCalledWith('tar', ['-xzf', stage() + '.tar.gz', '-C', stage()], expect.any(Object));
-    expect(spawnSync).toHaveBeenCalledWith(path.join(fresh, 'llmjob-earn-cli-linux'), ['--version'], expect.any(Object));
-    expect(read(path.join(fresh, 'llmjob-earn.conf'))).toBe(read(conf));
+    expect(spawnSync).toHaveBeenCalledWith(path.join(fresh, 'mvss-cli-linux'), ['--version'], expect.any(Object));
+    expect(read(path.join(fresh, 'mvss.conf'))).toBe(read(conf));
     expect(read(path.join(fresh, '.update-trial'))).toBe('UPDATE_FROM=0.6.9\nUPDATE_TO=0.7.0\nUPDATE_AT=1700000000\n');
     // The download goes; the installed package is untouched.
     expect(fs.existsSync(stage() + '.tar.gz')).toBe(false);
@@ -194,15 +194,15 @@ describe('stagePackage', () => {
     expect(fs.existsSync(path.join(fresh, 'gone.conf'))).toBe(false);
 
     fs.rmSync(stage(), { recursive: true });
-    fs.writeFileSync(path.join(dir, 'h-manifest.conf'), 'CUSTOM_NAME=llmjob-earn\n');
+    fs.writeFileSync(path.join(dir, 'h-manifest.conf'), 'CUSTOM_NAME=mvss\n');
     fresh = await hive.stagePackage(PLAN, dir, opts());
-    expect(fs.readdirSync(fresh).sort()).toEqual(['.update-trial', 'h-manifest.conf', 'llmjob-earn-cli-linux']);
+    expect(fs.readdirSync(fresh).sort()).toEqual(['.update-trial', 'h-manifest.conf', 'mvss-cli-linux']);
   });
 
   // Each failure throws and leaves nothing behind.
   async function fails(message) {
     await expect(hive.stagePackage(PLAN, dir, opts())).rejects.toThrow(message);
-    expect(fs.readdirSync(tmp)).toEqual(['llmjob-earn']);
+    expect(fs.readdirSync(tmp)).toEqual(['mvss']);
     expect(read(EXEC())).toBe('old binary');
   }
 
@@ -243,7 +243,7 @@ describe('stagePackage', () => {
   test('without options it uses this process and the clock', async () => {
     stubPackage();
     const fresh = await hive.stagePackage(PLAN, dir);
-    expect(fresh).toBe(path.join(tmp, '.llmjob-earn-update-' + process.pid, 'llmjob-earn'));
+    expect(fresh).toBe(path.join(tmp, '.mvss-update-' + process.pid, 'mvss'));
     expect(read(path.join(fresh, '.update-trial'))).toMatch(/^UPDATE_FROM=0\.6\.9\nUPDATE_TO=0\.7\.0\nUPDATE_AT=\d+\n$/);
   });
 });
@@ -252,12 +252,12 @@ describe('swapIn and updatePackage', () => {
   test('the new folder takes the package\'s place, and the old one waits as .prev', () => {
     const fresh = path.join(tmp, 'fresh');
     fs.mkdirSync(fresh);
-    fs.writeFileSync(path.join(fresh, 'llmjob-earn-cli-linux'), 'new binary');
+    fs.writeFileSync(path.join(fresh, 'mvss-cli-linux'), 'new binary');
     fs.mkdirSync(dir + '.prev');
     fs.writeFileSync(path.join(dir + '.prev', 'stale'), 'from an earlier update');
     hive.swapIn(fresh, dir);
     expect(read(EXEC())).toBe('new binary');
-    expect(read(path.join(dir + '.prev', 'llmjob-earn-cli-linux'))).toBe('old binary');
+    expect(read(path.join(dir + '.prev', 'mvss-cli-linux'))).toBe('old binary');
     expect(fs.existsSync(path.join(dir + '.prev', 'stale'))).toBe(false);
     expect(fs.existsSync(fresh)).toBe(false);
   });
@@ -273,9 +273,9 @@ describe('swapIn and updatePackage', () => {
     await hive.updatePackage(PLAN, { pid: 7, execPath: EXEC() });
     expect(read(EXEC())).toBe('new binary');
     expect(read(path.join(dir, '.update-trial'))).toContain('UPDATE_TO=0.7.0');
-    expect(read(path.join(dir, 'llmjob-earn.conf'))).toContain('--address prl1pabc');
-    expect(read(path.join(dir + '.prev', 'llmjob-earn-cli-linux'))).toBe('old binary');
-    expect(fs.readdirSync(tmp).sort()).toEqual(['llmjob-earn', 'llmjob-earn.prev']);
+    expect(read(path.join(dir, 'mvss.conf'))).toContain('--address prl1pabc');
+    expect(read(path.join(dir + '.prev', 'mvss-cli-linux'))).toBe('old binary');
+    expect(fs.readdirSync(tmp).sort()).toEqual(['mvss', 'mvss.prev']);
   });
 
   test('updatePackage tidies up after a failed swap too', async () => {
@@ -290,7 +290,7 @@ describe('swapIn and updatePackage', () => {
     await expect(hive.updatePackage(PLAN, { pid: 8, execPath: EXEC() })).rejects.toThrow('EXDEV');
     spy.mockRestore();
     expect(read(EXEC())).toBe('old binary');
-    expect(fs.readdirSync(tmp)).toEqual(['llmjob-earn']);
+    expect(fs.readdirSync(tmp)).toEqual(['mvss']);
   });
 
   test('updatePackage with no options updates the folder this process runs from', async () => {

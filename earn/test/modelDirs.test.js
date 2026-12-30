@@ -18,7 +18,7 @@ describe('modelDirs', () => {
   });
 
   test('both CLI instances of one user keep models in the same llm folder', () => {
-    expect(cliModelDir({ osMod: osRig })).toBe(path.join('/home/worker', '.local', 'share', 'llmjob-earn', 'llm'));
+    expect(cliModelDir({ osMod: osRig })).toBe(path.join('/home/worker', '.local', 'share', 'mvss', 'llm'));
     expect(typeof cliModelDir()).toBe('string');
   });
 
@@ -30,27 +30,27 @@ describe('modelDirs', () => {
   });
 
   test('the other folders: both CLI ones, and the desktop app\'s', () => {
-    const cli = (h) => path.join(h, '.local', 'share', 'llmjob-earn', 'llm');
+    const cli = (h) => path.join(h, '.local', 'share', 'mvss', 'llm');
     const linux = legacyModelDirs({ env: {}, osMod: osRig, platform: 'linux' });
     expect(linux).toEqual([
       cli('/home/worker/.miner-a2000'), cli('/home/worker'),
-      path.join('/home/worker/.miner-a2000', '.config', 'llmjob-earn', 'llm'),
+      path.join('/home/worker/.miner-a2000', '.config', 'MVSS', 'llm'),
     ]);
     expect(legacyModelDirs({ env: { XDG_CONFIG_HOME: '/cfg' }, osMod: osRig, platform: 'linux' })[2])
-      .toBe(path.join('/cfg', 'llmjob-earn', 'llm'));
+      .toBe(path.join('/cfg', 'MVSS', 'llm'));
     expect(legacyModelDirs({ env: { APPDATA: '/ad' }, osMod: osRig, platform: 'win32' })[2])
-      .toBe(path.join('/ad', 'llmjob-earn', 'llm'));
+      .toBe(path.join('/ad', 'MVSS', 'llm'));
     expect(legacyModelDirs({ env: {}, osMod: osRig, platform: 'win32' })).toHaveLength(2);
     expect(legacyModelDirs({ env: {}, osMod: osRig, platform: 'darwin' })[2])
-      .toBe(path.join('/home/worker/.miner-a2000', 'Library', 'Application Support', 'llmjob-earn', 'llm'));
+      .toBe(path.join('/home/worker/.miner-a2000', 'Library', 'Application Support', 'MVSS', 'llm'));
     expect(legacyModelDirs().length).toBeGreaterThan(1);
   });
 
   test('the list starts with the own folder, ends with LLMJOB_MODEL_DIR, and has no repeats', () => {
     const one = { homedir: () => '/h', userInfo: () => ({ homedir: '/h' }) };
-    const own = path.join('/h', '.local', 'share', 'llmjob-earn', 'llm');
+    const own = path.join('/h', '.local', 'share', 'mvss', 'llm');
     expect(modelDirs(own, { env: {}, osMod: one, platform: 'linux' })).toEqual([
-      own, path.join('/h', '.config', 'llmjob-earn', 'llm'),
+      own, path.join('/h', '.config', 'MVSS', 'llm'),
     ]);
     expect(modelDirs('/flag', { env: { LLMJOB_MODEL_DIR: '/env' }, osMod: one, platform: 'win32' })).toEqual([
       '/flag', own, '/env',

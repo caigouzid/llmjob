@@ -88,9 +88,9 @@ for f in "$STAGE"/*.so* "$STAGE"/*.node "$STAGE/pearl_sycl_check"; do
 done
 
 {
-  echo "The Intel (SYCL) Pearl core of LLMJob Earn, and the libraries it loads."
+  echo "The Intel (SYCL) Pearl core of MVSS, and the libraries it loads."
   echo
-  echo "Ours (MIT, as the rest of LLMJob Earn): pearl_core_sycl.node, libpearl_sycl.so, pearl_sycl_check."
+  echo "Ours (MIT, as the rest of MVSS): pearl_core_sycl.node, libpearl_sycl.so, pearl_sycl_check."
   echo
   echo "The SYCL runtime, unchanged, from the oneAPI DPC++ compiler's open-source release"
   echo "(https://github.com/intel/llvm, $("$LIB/../bin/clang++" --version 2>/dev/null | head -n 1)):"

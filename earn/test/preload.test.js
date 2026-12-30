@@ -17,8 +17,8 @@ beforeEach(() => {
   ipcRenderer.on.mockClear();
 });
 
-it('exposes the llmjob API on the context bridge', () => {
-  expect(bridgeName).toBe('llmjob');
+it('exposes the MVSS API on the context bridge', () => {
+  expect(bridgeName).toBe('mvss');
   expect(typeof api).toBe('object');
 });
 
@@ -26,8 +26,10 @@ describe('invoke-based methods', () => {
   // [apiMethod, channel, arg]
   const cases = [
     ['getSettings', 'settings:get'],
+    ['saveSettings', 'settings:save', { endpoint: 'ssl://pool.example:4444' }],
     ['getConfig', 'config:get'],
     ['detectGpu', 'gpu:detect'],
+    ['listGpuControl', 'gpu-control:list'],
     ['detectRegion', 'region:detect'],
     ['checkXmrAddress', 'xmr:check', '87wTMj'],
     ['getLlmStatus', 'llm:status'],
@@ -46,6 +48,12 @@ describe('invoke-based methods', () => {
       else expect(ipcRenderer.invoke).toHaveBeenCalledWith(channel, arg);
     });
   });
+});
+
+it('applyGpuControl passes the card index and control object', () => {
+  const control = { powerLimitW: 220, fanPercent: 70, coreClockMhz: null, memClockMhz: null };
+  api.applyGpuControl(1, control);
+  expect(ipcRenderer.invoke).toHaveBeenCalledWith('gpu-control:apply', 1, control);
 });
 
 describe('balances name their pool', () => {

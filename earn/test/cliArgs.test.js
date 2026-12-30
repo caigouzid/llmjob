@@ -86,7 +86,7 @@ describe('buildSettings — validation', () => {
     const r = parseCliArgs([
       '-a', ADDR, '-m', MDL, '-r', 'de', '-w', 'rig7',
       '-g', 'RTX 4090',
-      '--stats-file', '/run/hive/llmjob-earn-stats.json',
+      '--stats-file', '/run/hive/mvss-stats.json',
     ]);
     expect(r.errors).toEqual([]);
     expect(r.settings).toMatchObject({
@@ -95,7 +95,7 @@ describe('buildSettings — validation', () => {
       region: 'de',
       worker: 'rig7',
       gpu: 'RTX 4090',
-      statsFile: '/run/hive/llmjob-earn-stats.json',
+      statsFile: '/run/hive/mvss-stats.json',
       report: true,
       update: true,
       regionProvided: true,
@@ -760,7 +760,7 @@ describe('the README\'s usage block', () => {
   // A Windows checkout has CRLF line endings (core.autocrlf), and the block
   // match and the row match below both split on '\n'.
   const readme = fs.readFileSync(path.join(__dirname, '..', 'README.md'), 'utf8').replace(/\r\n/g, '\n');
-  const block = readme.match(/```\nUsage: llmjob-earn-cli [\s\S]*?```/);
+  const block = readme.match(/```\nUsage: mvss-cli [\s\S]*?```/);
   const documented = block ? flagsIn(block[0]) : [];
 
   test('is there, and lists options', () => {

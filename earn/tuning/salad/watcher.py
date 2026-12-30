@@ -102,11 +102,11 @@ def clore_start_script(ver, cmd):
     return ("apt-get update -qq >/dev/null 2>&1; apt-get install -y -qq curl ca-certificates procps jq >/dev/null 2>&1\n"
             f"D=/opt/m; mkdir -p $D/rel; REL={RELEASES}/{ver}\n"
             "if [ ! -f $D/setup ]; then\n"
-            "  for f in llmjob-earn-cli-linux pearl_core.node pearl_core_cu13.node llmjob-xmr-worker"
+            "  for f in mvss-cli-linux pearl_core.node pearl_core_cu13.node mvss-xmr-worker"
             + "".join(f" {c}" for c in (ROT_CUBINS if vnum(ver) >= vnum(ROT_VER) else ())) + "; do\n"
             "    for i in $(seq 1 200); do curl -fsSL --http1.1 -C - --connect-timeout 20 -o $D/rel/$f \"$REL/$f\" && break; sleep 5; done\n"
             "  done\n"
-            "  mv $D/rel/llmjob-earn-cli-linux $D/rel/cli && chmod +x $D/rel/cli && touch $D/setup\n"
+            "  mv $D/rel/mvss-cli-linux $D/rel/cli && chmod +x $D/rel/cli && touch $D/setup\n"
             "fi\n" + cmd + "\n")
 def vast_onstart(ver, cmd):
     """A Vast box's onstart: Clore's start script, gzipped and base64 (Vast takes at most 4,048 characters there), run in
@@ -518,13 +518,13 @@ def cmd_ver(cmd):
 
 
 def node_step(node):
-    """Shell that writes a box's LLMJob node identity where the CLI keeps it (~/.local/share/llmjob-earn/node.json),
+    """Shell that writes a box's LLMJob node identity where the CLI keeps it (~/.local/share/mvss/node.json),
     before box.sh starts the CLI. Each PC is a fresh container, so every PC was a new node, and the server's speed
     test (1,024 tokens, once a day a node) paused mining there for 2–10 min: 304 of 327 pauses on 20–24 October,
     $0.21–0.26 a day of Pearl (OPEN.md #11). With one identity a group, the test comes once a day a group."""
     js = json.dumps({"nodeId": node["nodeId"], "publicKey": node["publicKey"], "secretKey": node["secretKey"],
                      "name": None, "connected": False, "createdAt": node["createdAt"]}, separators=(",", ":"))
-    return (f"d=${{HOME:-/root}}/.local/share/llmjob-earn; mkdir -p $d && printf '%s' '{js}' > $d/node.json "
+    return (f"d=${{HOME:-/root}}/.local/share/mvss; mkdir -p $d && printf '%s' '{js}' > $d/node.json "
             f"&& chmod 600 $d/node.json; ")
 
 
@@ -627,8 +627,8 @@ def cmd_for(worker, wallet, ver, xmr=None, threads=0, kryptex=None, llm=False, x
         # v0.6.6 on) sends it to that pool instead of HeroMiners'; box.sh checks no Monero port.
         flags.append(f"--xmr-address {xmr}" + (f" --xmr-pool {xmr_pool}" if xmr_pool else "")
                      + (f" --cpu-threads {threads}" if threads else ""))
-        sed += (" -e 's/ pearl_core_cu13.node; do/ pearl_core_cu13.node llmjob-xmr-worker; do/'"
-                " -e 's|cp $D/rel/cli $R/|cp $D/rel/cli $D/rel/llmjob-xmr-worker $R/ \\&\\& chmod +x $R/llmjob-xmr-worker|'")
+        sed += (" -e 's/ pearl_core_cu13.node; do/ pearl_core_cu13.node mvss-xmr-worker; do/'"
+                " -e 's|cp $D/rel/cli $R/|cp $D/rel/cli $D/rel/mvss-xmr-worker $R/ \\&\\& chmod +x $R/mvss-xmr-worker|'")
         # The CLI's Monero lines (worker start, self-test, dataset, exits) come after the 12 [minerlog] lines box.sh
         # echoes at a start, so none reached Salad's log: on 7 November no 2080 Ti on an 8-CPU PC sent Monero, and
         # nothing said why. Each minute the box now echoes up to 4 new "cpu: " lines as [xmr gN]. On 8 November two
@@ -665,8 +665,8 @@ def cmd_for(worker, wallet, ver, xmr=None, threads=0, kryptex=None, llm=False, x
         sed += (" -e 's#^  nvidia-smi --query-gpu=index,name,driver_version.*$#  echo \"[card] 0, $(rocminfo 2>/dev/null "
                 "| grep -m1 -oE \"AMD Radeon[ A-Za-z0-9]+\"), $(rocminfo 2>/dev/null | grep -m1 -oE \"gfx[0-9a-f]+\")\"#'"
                 " -e 's#^N=.*nvidia-smi -L.*$#N=1#' -e 's#^CC=.*nvidia-smi.*$#CC=0#'"
-                " -e 's#^  declare -A dl; for f in llmjob-earn-cli-linux #  declare -A dl; for f in pearl_core_hip.node "
-                "llmjob-earn-cli-linux #'"
+                " -e 's#^  declare -A dl; for f in mvss-cli-linux #  declare -A dl; for f in pearl_core_hip.node "
+                "mvss-cli-linux #'"
                 " -e 's#release) cp \\$D/rel/pearl_core.node #release) cp $D/rel/pearl_core_hip.node $D/rel/pearl_core.node #'"
                 " -e 's#\\&\\& nvidia-smi --query-gpu=index,clocks.sm#\\&\\& true --query-gpu=index,clocks.sm#'"
                 " -e 's#^if \\[ ! -f \\$D/tools \\]; then#if false; then#'")
@@ -2205,7 +2205,7 @@ class W:
             s, j = http("GET", "https://api.github.com/repos/super3/llmjob/releases/latest", timeout=30)
             if s == 200 and isinstance(j, dict) and re.match(r"^v\d+\.\d+\.\d+$", str(j.get("tag_name", ""))):
                 names = {a.get("name") for a in j.get("assets") or [] if isinstance(a, dict)}
-                need = {"llmjob-earn-cli-linux", "pearl_core.node", "pearl_core_cu13.node", "llmjob-xmr-worker",
+                need = {"mvss-cli-linux", "pearl_core.node", "pearl_core_cu13.node", "mvss-xmr-worker",
                         "pearl_core_hip.node"}
                 try:
                     pub = dt.datetime.strptime(j.get("published_at", ""), "%Y-%m-%dT%H:%M:%SZ").replace(

@@ -42,7 +42,7 @@ class PearlEngine extends EventEmitter {
     // And each RX 9070 XT's k trial answer (see PearlMiner._planK).
     this.kStore = kStore || null;
     this.profile = profile || PROFILE;
-    // 'llmjob-earn/<version>', which the miner sends with its login so a pool
+    // 'mvss/<version>', which the miner sends with its login so a pool
     // can tell this miner apart. Both shells pass it.
     this.agent = agent || null;
     this.readTemps = readTemps || null;

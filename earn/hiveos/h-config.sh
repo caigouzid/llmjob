@@ -85,7 +85,7 @@ pool_url=${pool_url//[][*?]/_}
 # The CLI updates this package itself (h-run.sh says it runs under HiveOS), so
 # the Installation URL never has to change. --no-update in Extra config keeps a
 # rig on the version it has. The stats file feeds h-stats.sh.
-args+=" --stats-file /run/hive/llmjob-earn-stats.json"
+args+=" --stats-file /run/hive/mvss-stats.json"
 [[ -n $CUSTOM_USER_CONFIG ]] && args+=" $CUSTOM_USER_CONFIG"
 
 echo "$args" > "$CUSTOM_CONFIG_FILENAME"

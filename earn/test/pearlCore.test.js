@@ -49,14 +49,14 @@ describe('where the core is looked for', () => {
       require: req,
       env: { PEARL_CORE_PATH: '/rig/custom/pearl_core.node' },
       resourcesPath: '/res',
-      execPath: '/opt/rig/llmjob-earn-cli-linux',
+      execPath: '/opt/rig/mvss-cli-linux',
     });
     expect(seen[0]).toBe('/rig/custom/pearl_core.node');
   });
 
   test('a packaged CLI probes beside its executable — resourcesPath is Electron-only', () => {
     const { seen, req } = probes();
-    coreFactory({ require: req, env: {}, execPath: '/opt/rig/llmjob-earn-cli-linux' });
+    coreFactory({ require: req, env: {}, execPath: '/opt/rig/mvss-cli-linux' });
     expect(seen).toContain(path.join('/opt/rig', 'pearl_core.node'));
     expect(seen).toContain(path.join('/opt/rig', 'native', 'pearl_core.node'));
     // and the exe-adjacent probe comes before the dev tree's build directories
@@ -153,7 +153,7 @@ describe('coreFactory', () => {
 // what nvidia-smi said (shared/coreVariant) -- these tests cover the loading
 // half: where each is looked for, what is logged, and the fallback.
 describe('coreFactory — choosing a build', () => {
-  const EXEC = '/opt/rig/llmjob-earn-cli-linux';
+  const EXEC = '/opt/rig/mvss-cli-linux';
   const CU12_BESIDE = path.join('/opt/rig', 'pearl_core.node');
   const CU13_BESIDE = path.join('/opt/rig', 'pearl_core_cu13.node');
   const BLACKWELL = { cards: [{ index: 0, major: 12, minor: 0, driverMajor: 610 }], gpus: [{ index: 0 }] };
@@ -578,9 +578,9 @@ describe('coreFactory — choosing a build', () => {
       // Windows names no library when one is missing. On a PC without AMD's driver
       // (an NVIDIA one whose nvidia-smi failed, say) this is what it says.
       test('on Windows, a core that will not load says which driver DLL it needs', () => {
-        const AMD_RES = path.join('C:', 'LLMJob Earn', 'resources', 'native', 'pearl_core_hip.node');
+        const AMD_RES = path.join('C:', 'MVSS', 'resources', 'native', 'pearl_core_hip.node');
         const r = rig({ [AMD_RES]: new Error('The specified module could not be found.\r\n\\\\?\\' + AMD_RES) });
-        expect(factory(r, Object.assign({ resourcesPath: path.join('C:', 'LLMJob Earn', 'resources') }, NONE))({}))
+        expect(factory(r, Object.assign({ resourcesPath: path.join('C:', 'MVSS', 'resources') }, NONE))({}))
           .toEqual({ build: 'cu12' });
         expect(r.lines).toEqual([['warn', 'Pearl core: CUDA 12.8 build · nvidia-smi lists no NVIDIA card, and '
           + AMD_RES + ' is there but would not load: The specified module could not be found. \\\\?\\' + AMD_RES

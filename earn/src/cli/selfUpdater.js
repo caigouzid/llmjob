@@ -19,7 +19,7 @@ const UPDATED_ENV = 'LLMJOB_EARN_UPDATED';
 // User-Agent header. Uses the shared best-effort JSON GET from io.js.
 function fetchLatestRelease() {
   return getJson(LATEST_RELEASE_API, {
-    headers: { 'User-Agent': 'llmjob-earn-cli', Accept: 'application/vnd.github+json' },
+    headers: { 'User-Agent': 'mvss-cli', Accept: 'application/vnd.github+json' },
   }).then((j) => (j ? parseRelease(j) : null));
 }
 

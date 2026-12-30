@@ -1,4 +1,4 @@
-# LLMJob Earn's RandomX CPU worker (see README.md).
+# MVSS's RandomX CPU worker (see README.md).
 #
 # Built against a checkout of tevador/RandomX at a pinned commit, which
 # scripts/build-xmr-worker.sh fetches and passes in as RANDOMX_SOURCE_DIR.
@@ -11,7 +11,7 @@ set(CMAKE_POLICY_DEFAULT_CMP0091 NEW)
 cmake_policy(SET CMP0091 NEW)
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 
-project(llmjob_xmr_worker C CXX)
+project(mvss_xmr_worker C CXX)
 
 if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
   set(CMAKE_BUILD_TYPE Release)
@@ -29,19 +29,19 @@ add_subdirectory("${RANDOMX_SOURCE_DIR}" randomx EXCLUDE_FROM_ALL)
 
 find_package(Threads REQUIRED)
 
-add_executable(llmjob-xmr-worker src/xmr_worker.cpp)
-set_property(TARGET llmjob-xmr-worker PROPERTY CXX_STANDARD 17)
-set_property(TARGET llmjob-xmr-worker PROPERTY CXX_STANDARD_REQUIRED ON)
-target_include_directories(llmjob-xmr-worker PRIVATE "${RANDOMX_SOURCE_DIR}/src")
-target_compile_definitions(llmjob-xmr-worker PRIVATE
+add_executable(mvss-xmr-worker src/xmr_worker.cpp)
+set_property(TARGET mvss-xmr-worker PROPERTY CXX_STANDARD 17)
+set_property(TARGET mvss-xmr-worker PROPERTY CXX_STANDARD_REQUIRED ON)
+target_include_directories(mvss-xmr-worker PRIVATE "${RANDOMX_SOURCE_DIR}/src")
+target_compile_definitions(mvss-xmr-worker PRIVATE
   XMR_WORKER_VERSION="${XMR_WORKER_VERSION}" RANDOMX_COMMIT="${RANDOMX_COMMIT}")
-target_link_libraries(llmjob-xmr-worker PRIVATE randomx Threads::Threads)
+target_link_libraries(mvss-xmr-worker PRIVATE randomx Threads::Threads)
 
 # Linux: fully static, so one binary runs on any x86-64 distribution, HiveOS's
 # included, whatever its glibc.
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
   option(XMR_WORKER_STATIC "Link the Linux worker statically" ON)
   if(XMR_WORKER_STATIC)
-    target_link_options(llmjob-xmr-worker PRIVATE -static -s)
+    target_link_options(mvss-xmr-worker PRIVATE -static -s)
   endif()
 endif()

@@ -32,7 +32,7 @@ const { initStats, applyEvent, snapshot, offPool } = require('../shared/miningSt
 const { minerDeps } = require('../shared/minerDeps');
 const {
   DEFAULTS, POOLS, NETWORK, ECON, ECON_API, LLM, NODE,
-  resolveEndpoint, liveRegion, poolId, feeShare,
+  resolveEndpoint, endpointFor, liveRegion, poolId, feeShare,
 } = require('../shared/config');
 const { defaultWorker } = require('../shared/worker');
 const { kryptexAccountNote } = require('../shared/address');
@@ -59,12 +59,14 @@ const earnings = require('../shared/earnings');
 const format = require('../shared/format');
 const appPrefs = require('../shared/appPrefs');
 const autostart = require('../shared/autostart');
+const gpuControl = require('./gpuControl');
 
 // The id the installer gives the Start menu shortcut (build.appId in
 // package.json). Windows shows a notification only from an app whose id matches
 // a shortcut; without it the one-time "still running in the tray" notice never
 // appeared. The login item is filed under it too.
-const APP_ID = 'com.llmjob.earn';
+const APP_ID = 'com.mvss.app';
+app.setName('MVSS');
 if (process.platform === 'win32') app.setAppUserModelId(APP_ID);
 
 // Number the GPUs the way nvidia-smi does, before anything opens a CUDA device.
@@ -106,6 +108,39 @@ const promptPause = createPromptPause({
 });
 
 const settingsLog = (m) => console.error(m);
+
+// The MVSS install starts a fresh userData folder. Bring the small state files
+// forward from an LLMJob Earn install so the pool endpoint, startup switches,
+// node identity and learned GPU settings survive the rename; models and logs
+// do not move.
+function migrateLegacyUserData() {
+  const dir = app.getPath('userData');
+  const legacy = ['llmjob-earn', 'LLMJob Earn']
+    .map((name) => path.join(path.dirname(dir), name))
+    .find((candidate) => candidate !== dir && fs.existsSync(candidate));
+  if (!legacy) return false;
+  let copied = false;
+  const files = [
+    'settings.json', 'preferences.json', 'gpu-lost.json', 'fault-relaunches.json',
+    'node.json', 'launch-shapes.json', 'mem-clock-trials.json', 'k-trials.json',
+  ];
+  for (const name of files) {
+    const from = path.join(legacy, name);
+    const to = path.join(dir, name);
+    try {
+      if (fs.existsSync(from) && !fs.existsSync(to)) {
+        fs.mkdirSync(path.dirname(to), { recursive: true });
+        fs.copyFileSync(from, to);
+        copied = true;
+      }
+    } catch (e) {
+      settingsLog('could not carry forward ' + name + ': ' + e.message);
+    }
+  }
+  return copied;
+}
+const migratedLegacyUserData = migrateLegacyUserData();
+
 // One JSON file of the app's in userData, read and written whole
 // (shared/settingsStore). A file that can't be read reads as {}; a failed write
 // is logged.
@@ -187,6 +222,25 @@ function applyLoginItem(on) {
     send('miner:log', { level: 'error', line: 'could not change the start-with-computer setting: ' + e.message });
   }
   return false;
+}
+
+// The renamed install replaces the old one rather than mining beside it. When
+// its state was carried forward, take the old login item out too; the new one
+// is written by refreshLoginItem/applyLoginItem below.
+function removeLegacyLoginItem() {
+  if (!migratedLegacyUserData) return;
+  try {
+    if (process.platform === 'win32') {
+      app.setLoginItemSettings({ openAtLogin: false, name: 'com.llmjob.earn' });
+      return;
+    }
+    const file = process.platform === 'darwin'
+      ? path.join(os.homedir(), 'Library', 'LaunchAgents', 'com.llmjob.earn.plist')
+      : path.join(process.env.XDG_CONFIG_HOME || path.join(os.homedir(), '.config'), 'autostart', 'llmjob-earn.desktop');
+    if (fs.existsSync(file)) fs.unlinkSync(file);
+  } catch (e) {
+    send('miner:log', { level: 'error', line: 'could not remove the old start-with-computer entry: ' + e.message });
+  }
 }
 
 // The file that starts the app at login, and what it should say: a freedesktop
@@ -551,7 +605,7 @@ async function startMining(settings, llmCoRuns) {
   } catch (e) {
     // A START in a process that has lost the GPU (an AMD fault earlier on) can only work in a new one.
     if (processLost(e && e.message) && relaunchAfterFault()) {
-      send('miner:log', { level: 'error', line: 'the GPU stopped working in this process. Starting LLMJob Earn again to bring it back.' });
+      send('miner:log', { level: 'error', line: 'the GPU stopped working in this process. Starting MVSS again to bring it back.' });
       return;
     }
     if (retryNoCardSoon(e, settings, llmCoRuns, epoch)) return;
@@ -694,7 +748,17 @@ share({
 let startMiningOnLaunch = ctx.hiddenLaunch;
 
 // The renderer gets a pool and region that EXIST. A saved AlphaPool id would
-// otherwise reach a <select> with no matching option, which blanks it silently.
+// otherwise name no preset endpoint and read as a custom pool address.
+ipcMain.handle('settings:save', (_e, patch) => {
+  const p = patch || {};
+  const clean = {};
+  for (const key of ['endpoint', 'pool', 'region', 'worker']) {
+    if (typeof p[key] === 'string') clean[key] = p[key].trim();
+  }
+  if (p.endpoint === null) clean.endpoint = '';
+  persistSettings(Object.assign({}, loadSettings(), clean));
+  return true;
+});
 ipcMain.handle('settings:get', () => {
   const saved = loadSettings();
   const s = withLiveRegion(Object.assign(
@@ -737,8 +801,14 @@ ipcMain.handle('config:get', () => {
   // install has the worker that does it.
   const plan = cpu.plan(0);
   return {
-    // Each pool with its servers, for the Settings pool menu.
+    // Each pool with its servers, for the Settings pool suggestions.
     pools: POOLS,
+    // Each server's Pearl endpoint, so Settings can offer them in an editable
+    // pool-address box rather than hiding the address behind a server id.
+    poolEndpoints: Object.fromEntries(Object.keys(POOLS).map((id) => [
+      id,
+      Object.fromEntries(Object.keys(POOLS[id].regions).map((region) => [region, endpointFor(region, id)])),
+    ])),
     // The worker default is this machine's, as settings:get fills it, so a
     // Worker box cleared in Settings falls back to it rather than to "rig01".
     defaults: Object.assign({}, DEFAULTS, { worker: defaultWorker() }),
@@ -750,6 +820,32 @@ ipcMain.handle('config:get', () => {
   };
 });
 ipcMain.handle('gpu:detect', () => detectGpu());
+// Settings → GPU Control: live readings plus the saved per-card targets. The
+// addon answers ok:false with no cards on a rig with no NVIDIA driver, so the
+// section can say so instead of disappearing only on some machines.
+ipcMain.handle('gpu-control:list', () => Object.assign(
+  gpuControl.list(),
+  { settings: Object.assign({}, loadSettings().gpuControl) },
+));
+ipcMain.handle('gpu-control:apply', (_e, index, input) => {
+  const ix = Number(index);
+  if (!gpuControl.validIndex(ix)) return { ok: false, errors: ['invalid GPU index'] };
+  const normalized = gpuControl.normalizeControl(input);
+  if (!normalized.ok) return { ok: false, errors: [normalized.error] };
+  const result = gpuControl.applyControl(gpuControl.loadAddon(), ix, normalized.control);
+  const saved = loadSettings();
+  const controls = Object.assign({}, saved.gpuControl);
+  controls[String(ix)] = normalized.control;
+  persistSettings(Object.assign({}, saved, { gpuControl: controls }));
+  // An idle pause/resume replays the START's settings and saves them; keep the
+  // controls there too so that replay cannot erase a change made while mining.
+  const session = ctx.session;
+  if (session) session.settings = Object.assign({}, session.settings, { gpuControl: controls });
+  return Object.assign({}, result, {
+    settings: controls,
+    live: gpuControl.list(),
+  });
+});
 ipcMain.handle('region:detect', () => detectRegion());
 ipcMain.handle('balance:get', (_e, address, pool) => fetchBalance(address, liveEcon.PRL_USD, pool));
 ipcMain.handle('xmr:balance', (_e, address, pool) => fetchXmrBalance(address, pool));
@@ -821,8 +917,19 @@ app.whenReady().then(async () => {
   reportLastCrash();
   // Logging off or shutting down on Linux: let the window close.
   powerMonitor.on('shutdown', () => { ctx.quitting = true; });
+  removeLegacyLoginItem();
   // Point the login item at this install, if an update moved or renamed it.
   refreshLoginItem();
+  // GPU driver settings do not reliably survive a reboot, so the per-card
+  // targets saved in Settings are applied again on every launch. A permission
+  // or unsupported-control failure is only logged: mining must still start.
+  for (const applied of gpuControl.applySaved(gpuControl.loadAddon(), loadSettings().gpuControl)) {
+    if (applied.ok) {
+      send('miner:log', { level: 'info', line: 'gpu ' + applied.index + ' control settings applied' });
+    } else {
+      send('miner:log', { level: 'error', line: 'gpu ' + applied.index + ' control: ' + applied.errors.join('; ') });
+    }
+  }
   // Not on macOS: Squirrel.Mac checks the downloaded bundle's signature against
   // the running app's, and this build carries only an ad-hoc one, so wiring the
   // updater there buys a periodic download that always ends in an error bar the
@@ -852,7 +959,7 @@ app.whenReady().then(async () => {
 function reportLastCrash() {
   send('miner:log', {
     level: 'info',
-    line: 'LLMJob Earn ' + app.getVersion() + ' on ' + process.platform + ' ' + os.release() + '; log file: '
+    line: 'MVSS ' + app.getVersion() + ' on ' + process.platform + ' ' + os.release() + '; log file: '
       + appLog.file,
   });
   const crash = appLog.takeCrash();
@@ -860,14 +967,14 @@ function reportLastCrash() {
   const when = crash.startedAt ? ' (mining since ' + crash.startedAt + ')' : '';
   send('miner:log', {
     level: 'error',
-    line: 'LLMJob Earn closed unexpectedly while mining' + when + '. Its log is in ' + appLog.file
+    line: 'MVSS closed unexpectedly while mining' + when + '. Its log is in ' + appLog.file
       + ' and any crash report in ' + app.getPath('crashDumps'),
   });
   Promise.resolve(dialog.showMessageBox({
     type: 'warning',
-    title: 'LLMJob Earn',
-    message: 'LLMJob Earn closed unexpectedly while mining.',
-    detail: 'Its log is saved on this PC. If you ask for help, please send the file earn.log from the log folder.',
+    title: 'MVSS',
+    message: 'MVSS closed unexpectedly while mining.',
+    detail: 'Its log is saved on this PC. If you ask for help, please send the file mvss.log from the log folder.',
     buttons: ['Open log folder', 'Close'],
     defaultId: 0,
     cancelId: 1,

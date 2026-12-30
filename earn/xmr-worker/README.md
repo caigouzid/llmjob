@@ -1,6 +1,6 @@
 # RandomX CPU worker (Monero)
 
-`llmjob-xmr-worker` hashes RandomX on the CPU for LLMJob Earn's opt-in Monero
+`mvss-xmr-worker` hashes RandomX on the CPU for MVSS's opt-in Monero
 miner. It is our own small program around
 [tevador/RandomX](https://github.com/tevador/RandomX) (BSD-3-Clause), the
 library Monero itself verifies blocks with. It has no pool code, no wallet
@@ -65,7 +65,7 @@ runtime. CI builds both in `miner-build.yml`.
 Other options, for trying it by hand:
 
 ```bash
-llmjob-xmr-worker --self-test              # the known-answer check, then exit
-llmjob-xmr-worker --threads 6 --bench 60   # mine a fixed job, no pool, for 60 s
-llmjob-xmr-worker --help
+mvss-xmr-worker --self-test              # the known-answer check, then exit
+mvss-xmr-worker --threads 6 --bench 60   # mine a fixed job, no pool, for 60 s
+mvss-xmr-worker --help
 ```

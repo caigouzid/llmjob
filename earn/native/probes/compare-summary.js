@@ -27,7 +27,7 @@ const peakVer = apiVersion('peak.api', 'version') || 'version unknown';
   const lines = read('ours.log').split('\n').filter((l) => l.includes('TH/s'));
   const pts = lines.map((l) => { const th = +l.match(/([\d.]+) TH\/s/)[1]; const m = l.match(/up (\d+)m (\d+)s/); return { t: +m[1] * 60 + +m[2], th, acc: +(l.match(/(\d+) accepted/) || [0, 0])[1], rej: +(l.match(/(\d+) rejected/) || [0, 0])[1] }; });
   const steady = pts.filter((p) => p.t >= 60); const last = pts[pts.length - 1] || {};
-  out.push({ miner: 'LLMJob Earn (this core)', avg: mean(steady.map((p) => p.th)), end: last.th, acc: last.acc, rej: last.rej, ...gpu('ours') });
+  out.push({ miner: 'MVSS (this core)', avg: mean(steady.map((p) => p.th)), end: last.th, acc: last.acc, rej: last.rej, ...gpu('ours') });
 }
 function api(file, pick) {
   return read(file).split('\n').filter((l) => l.includes('{')).map((l) => { const i = l.indexOf(' '); try { return { t: +l.slice(0, i), j: JSON.parse(l.slice(i + 1)) }; } catch (e) { return null; } }).filter(Boolean).map((x) => ({ t: x.t, ...pick(x.j) }));

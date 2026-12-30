@@ -7,9 +7,9 @@ const EARN = path.join(__dirname, '..');
 
 describe('workerFile', () => {
   test('one file per platform that mines, none for the rest', () => {
-    expect(FILES).toEqual({ win32: 'llmjob-xmr-worker.exe', linux: 'llmjob-xmr-worker' });
-    expect(workerFile('linux')).toBe('llmjob-xmr-worker');
-    expect(workerFile('win32')).toBe('llmjob-xmr-worker.exe');
+    expect(FILES).toEqual({ win32: 'mvss-xmr-worker.exe', linux: 'mvss-xmr-worker' });
+    expect(workerFile('linux')).toBe('mvss-xmr-worker');
+    expect(workerFile('win32')).toBe('mvss-xmr-worker.exe');
     expect(workerFile('darwin')).toBeNull();
   });
 });
@@ -18,22 +18,22 @@ describe('findWorker', () => {
   const only = (file) => (p) => p === file;
 
   test('LLMJOB_XMR_WORKER first', () => {
-    const exists = (p) => p === '/opt/w' || p.endsWith('llmjob-xmr-worker');
+    const exists = (p) => p === '/opt/w' || p.endsWith('mvss-xmr-worker');
     expect(findWorker({ env: { LLMJOB_XMR_WORKER: '/opt/w' }, platform: 'linux', execPath: '/x/cli', exists })).toBe('/opt/w');
   });
 
   test('the installer\'s resources/native, then beside the executable, then native/ beside it', () => {
-    const res = path.join('/app/resources', 'native', 'llmjob-xmr-worker.exe');
+    const res = path.join('/app/resources', 'native', 'mvss-xmr-worker.exe');
     expect(findWorker({ resourcesPath: '/app/resources', platform: 'win32', env: {}, execPath: '/app/x.exe', exists: only(res) })).toBe(res);
-    const beside = path.join('/rig', 'llmjob-xmr-worker');
-    expect(findWorker({ platform: 'linux', env: {}, execPath: '/rig/llmjob-earn-cli-linux', exists: only(beside) })).toBe(beside);
-    const nested = path.join('/rig', 'native', 'llmjob-xmr-worker');
+    const beside = path.join('/rig', 'mvss-xmr-worker');
+    expect(findWorker({ platform: 'linux', env: {}, execPath: '/rig/mvss-cli-linux', exists: only(beside) })).toBe(beside);
+    const nested = path.join('/rig', 'native', 'mvss-xmr-worker');
     expect(findWorker({ platform: 'linux', env: {}, execPath: '/rig/cli', exists: only(nested) })).toBe(nested);
   });
 
   test('a source checkout finds its own build, or what --stage put in vendor/native', () => {
     for (const rel of [['xmr-worker', 'build'], ['xmr-worker', 'build', 'Release'], ['vendor', 'native']]) {
-      const file = path.join(EARN, ...rel, 'llmjob-xmr-worker');
+      const file = path.join(EARN, ...rel, 'mvss-xmr-worker');
       expect(findWorker({ platform: 'linux', env: {}, execPath: '/usr/bin/node', exists: only(file) })).toBe(file);
     }
   });

@@ -3,10 +3,13 @@
 // Exposes a minimal, safe API to the renderer over the context bridge.
 const { contextBridge, ipcRenderer } = require('electron');
 
-contextBridge.exposeInMainWorld('llmjob', {
+contextBridge.exposeInMainWorld('mvss', {
   getSettings: () => ipcRenderer.invoke('settings:get'),
+  saveSettings: (patch) => ipcRenderer.invoke('settings:save', patch),
   getConfig: () => ipcRenderer.invoke('config:get'),
   detectGpu: () => ipcRenderer.invoke('gpu:detect'),
+  listGpuControl: () => ipcRenderer.invoke('gpu-control:list'),
+  applyGpuControl: (index, control) => ipcRenderer.invoke('gpu-control:apply', index, control),
   detectRegion: () => ipcRenderer.invoke('region:detect'),
   // `pool` is the pool picked in Settings (config POOLS), for both coins.
   getBalance: (address, pool) => ipcRenderer.invoke('balance:get', address, pool),

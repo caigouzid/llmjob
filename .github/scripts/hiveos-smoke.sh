@@ -3,7 +3,7 @@
 #
 #   hiveos-smoke.sh <image> <dir> <version>
 #
-# <dir> holds llmjob-earn-<version>.tar.gz, as the build's llmjob-earn-cli-linux artifact does.
+# <dir> holds mvss-<version>.tar.gz, as the build's mvss-cli-linux artifact does.
 #
 # The unit tests run the hook scripts against a fake CLI. This runs the real package: the
 # binary, the cores and the scripts, on the systems HiveOS is built on. v0.6.7 passed every test
@@ -12,7 +12,7 @@
 # won't load, and the run fails.
 #
 # In order, it:
-#   - unpacks the package where HiveOS's custom-get puts it, /hive/miners/custom/llmjob-earn
+#   - unpacks the package where HiveOS's custom-get puts it, /hive/miners/custom/mvss
 #   - checks the files, their modes and the version
 #   - lists each core's libraries with ldd. A glibc or libstdc++ version the system lacks fails,
 #     and so does a library it lacks. A package with rocm/ (the HIP runtime, from 9 November)
@@ -39,7 +39,7 @@ set -euo pipefail
 
 if [ "${1:-}" != --inside ]; then
   image=$1 dir=$2 version=$3
-  tarball="$dir/llmjob-earn-$version.tar.gz"
+  tarball="$dir/mvss-$version.tar.gz"
   [ -f "$tarball" ] || { echo "::error::$tarball is not in the build's artifact"; exit 1; }
   name="hiveos-smoke-$$"
   docker run -d --name "$name" "$image" sleep infinity >/dev/null
@@ -56,9 +56,9 @@ if [ "${1:-}" != --inside ]; then
 fi
 
 image=$2 version=$3
-d=/hive/miners/custom/llmjob-earn
-log=/var/log/miner/custom/llmjob-earn/llmjob-earn.log
-stats_file=/run/hive/llmjob-earn-stats.json
+d=/hive/miners/custom/mvss
+log=/var/log/miner/custom/mvss/mvss.log
+stats_file=/run/hive/mvss-stats.json
 # Any prl1p… address passes the CLI's check. The Monero one is the Monero Project's donation
 # address, which the unit tests use too. Neither reaches a pool: the network is off.
 address=prl1p$(printf 'q%.0s' {1..58})
@@ -92,21 +92,21 @@ chmod 755 /hive/bin/message
 # ── Install, as custom-get does ──────────────────────────────────────────────────────────
 mkdir -p /hive/miners/custom /run/hive "$(dirname "$log")"
 : >> "$log"
-tar -xzf "/tmp/llmjob-earn-$version.tar.gz" -C /hive/miners/custom
+tar -xzf "/tmp/mvss-$version.tar.gz" -C /hive/miners/custom
 cd "$d"
 ls -l
 
-for f in h-manifest.conf h-config.sh h-run.sh h-stats.sh llmjob-earn-cli-linux pearl_core.node; do
+for f in h-manifest.conf h-config.sh h-run.sh h-stats.sh mvss-cli-linux pearl_core.node; do
   [ -f "$f" ] || fail "the package has no $f"
 done
 # The optional files: a build can ship without each, and says so in its own run summary.
-for f in pearl_core_cu13.node pearl_rot_sm89.cubin pearl_rot_sm86.cubin pearl_rot_sm120.cubin pearl_rot_sm120w.cubin pearl_core_hip.node llmjob-xmr-worker rocm/libamdhip64.so.7 sycl/pearl_core_sycl.node; do
+for f in pearl_core_cu13.node pearl_rot_sm89.cubin pearl_rot_sm86.cubin pearl_rot_sm120.cubin pearl_rot_sm120w.cubin pearl_core_hip.node mvss-xmr-worker rocm/libamdhip64.so.7 sycl/pearl_core_sycl.node; do
   [ -f "$f" ] || echo "::warning::$image: the package has no $f, so it isn't tested"
 done
 mode_is() {
   [ ! -e "$1" ] || [ "$(stat -c %a "$1")" = "$2" ] || fail "$1 is mode $(stat -c %a "$1"), not $2"
 }
-for f in h-config.sh h-run.sh h-stats.sh llmjob-earn-cli-linux llmjob-xmr-worker; do mode_is "$f" 755; done
+for f in h-config.sh h-run.sh h-stats.sh mvss-cli-linux mvss-xmr-worker; do mode_is "$f" 755; done
 for f in h-manifest.conf pearl_core.node pearl_core_cu13.node pearl_rot_sm89.cubin pearl_rot_sm86.cubin pearl_rot_sm120.cubin pearl_rot_sm120w.cubin pearl_core_hip.node; do mode_is "$f" 644; done
 # The Intel core's folder: the addon and the libraries it loads, and one program, the check tool.
 if [ -d sycl ]; then
@@ -117,8 +117,8 @@ fi
 
 got=$(. ./h-manifest.conf && echo "$CUSTOM_VERSION")
 [ "$got" = "$version" ] || fail "h-manifest.conf says CUSTOM_VERSION=$got, not $version"
-got=$(./llmjob-earn-cli-linux --version 2>&1) || fail "llmjob-earn-cli-linux --version failed: $got"
-[ "$got" = "$version" ] || fail "llmjob-earn-cli-linux --version says $got, not $version"
+got=$(./mvss-cli-linux --version 2>&1) || fail "mvss-cli-linux --version failed: $got"
+[ "$got" = "$version" ] || fail "mvss-cli-linux --version says $got, not $version"
 
 # ── What each core needs from the system ─────────────────────────────────────────────────
 for core in pearl_core.node pearl_core_cu13.node pearl_core_hip.node; do
@@ -166,7 +166,7 @@ configure() {
     [ $# -lt 2 ] || export CUDA_VISIBLE_DEVICES="$2"
     bash ./h-config.sh
   ) || fail "h-config.sh failed"
-  echo "argument line: $(< llmjob-earn.conf)"
+  echo "argument line: $(< mvss.conf)"
 }
 
 # h-run.sh in a session of its own, as HiveOS runs it in a screen, so that Ctrl+C reaches the
@@ -228,7 +228,7 @@ start
 wait_exit 60
 grep -qF 'error: invalid Pearl address: notawallet123' <<< "$(run_log)" \
   || fail "with a wallet that isn't a Pearl address the miner didn't say so"
-wait_message "danger LLMJob Earn can't start: notawallet123 is not a Pearl address"
+wait_message "danger MVSS can't start: notawallet123 is not a Pearl address"
 
 wallet=$address
 
@@ -237,7 +237,7 @@ no_gpu="no CUDA device found"
 
 # 1. The CUDA 12.8 core, the one every NVIDIA rig gets unless it has only RTX 50 cards.
 configure "--region us"
-conf=" $(< llmjob-earn.conf) "
+conf=" $(< mvss.conf) "
 for want in "--address $address" --worker=smoke "--stats-file $stats_file"; do
   [[ $conf == *" $want "* ]] || fail "the argument line has no \"$want\":$conf"
 done
@@ -246,7 +246,7 @@ done
 # The miner updates itself under HiveOS, so the line must not turn that off.
 [[ $conf != *" --no-update "* ]] || fail "the argument line turns updates off:$conf"
 start
-wait_for "LLMJob Earn CLI v$version" 60
+wait_for "MVSS CLI v$version" 60
 if [ -d rocm ]; then
   # There's no nvidia-smi here, so the miner tries the AMD core first, and with the runtime in
   # rocm/ it loads (a rig with NVIDIA cards has nvidia-smi and doesn't). Then the CUDA core by name.
@@ -293,7 +293,7 @@ elif [ -f pearl_core_hip.node ]; then
     grep -qF 'It needs the ROCm 7 HIP runtime' <<< "$(run_log)" \
       || fail "with --core amd the miner's reason isn't that ROCm is missing"
   fi
-  wait_message "danger LLMJob Earn can't mine: "
+  wait_message "danger MVSS can't mine: "
 fi
 
 # 3b. The Intel core. It loads from sycl/ on every image, and with no Intel driver in the
@@ -311,13 +311,13 @@ fi
 # 4. Every GPU turned off in HiveOS, mining Monero on the CPU. The miner keeps running, so this
 #    is the run that writes the stats file and is stopped with Ctrl+C.
 extra="--region us"
-[ -f llmjob-xmr-worker ] && extra+=" --xmr-address $xmr --cpu-threads 1"
+[ -f mvss-xmr-worker ] && extra+=" --xmr-address $xmr --cpu-threads 1"
 configure "$extra" " "
-[[ " $(< llmjob-earn.conf) " == *" --gpu-index=none "* ]] \
-  || fail "with every GPU turned off the argument line has no --gpu-index=none: $(< llmjob-earn.conf)"
+[[ " $(< mvss.conf) " == *" --gpu-index=none "* ]] \
+  || fail "with every GPU turned off the argument line has no --gpu-index=none: $(< mvss.conf)"
 rm -f "$stats_file"
 start
-if [ -f llmjob-xmr-worker ]; then
+if [ -f mvss-xmr-worker ]; then
   wait_for "RandomX self-test passed" 60
 else
   wait_for "waiting until stopped" 60
@@ -334,7 +334,7 @@ echo "h-stats.sh: khs=$khs stats=$stats"
 [[ $khs =~ ^[0-9]+$ ]] || fail "h-stats.sh set khs to \"$khs\""
 jq -e --arg v "$version" '.algo == "pearlhash" and .ver == $v and .hs_units == "khs"' <<< "$stats" > /dev/null \
   || fail "h-stats.sh's stats aren't what the agent expects: $stats"
-if [ -f llmjob-xmr-worker ]; then
+if [ -f mvss-xmr-worker ]; then
   jq -e '.algo2 == "randomx"' <<< "$stats" > /dev/null || fail "h-stats.sh's stats have no Monero: $stats"
 fi
 stop

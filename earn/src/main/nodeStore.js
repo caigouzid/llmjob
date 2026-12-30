@@ -4,7 +4,7 @@
 // keep separate node.json files (Electron userData vs ~/.local/share), which
 // gave one machine two nodeIds: linking in the GUI left the CLI unlinked (it
 // silently refused to serve jobs) and pairing both registered one GPU as two
-// cluster nodes. Everything now reads/writes ~/.local/share/llmjob-earn/node.json
+// cluster nodes. Everything now reads/writes ~/.local/share/mvss/node.json
 // — a path both shells can compute without Electron. The secret key never leaves
 // this file.
 
@@ -14,11 +14,21 @@ const os = require('os');
 const nodeProto = require('../shared/node');
 const { writeFileAtomic } = require('../shared/settingsStore');
 
-function storeDir() { return path.join(os.homedir(), '.local', 'share', 'llmjob-earn'); }
+function storeDir() { return path.join(os.homedir(), '.local', 'share', 'mvss'); }
+function legacyStoreDir() { return path.join(os.homedir(), '.local', 'share', 'llmjob-earn'); }
 function nodePath() { return path.join(storeDir(), 'node.json'); }
 
-function loadNode() {
+function readStoredNode() {
   try { return JSON.parse(fs.readFileSync(nodePath(), 'utf8')); } catch (e) { return null; }
+}
+
+function loadNode() {
+  const node = readStoredNode();
+  if (node) return node;
+  // The shared store itself was renamed with the app. Keep the machine's
+  // existing pairing by carrying the old store's identity forward once.
+  migrateFrom(path.join(legacyStoreDir(), 'node.json'));
+  return readStoredNode();
 }
 
 // Replaced whole, never written in place (see writeFileAtomic): a node.json
@@ -33,7 +43,7 @@ function saveNode(node) {
 // userData dir). Only runs when the shared store is empty and the legacy file
 // holds a full identity, so an existing pairing survives the path change.
 function migrateFrom(legacyPath) {
-  if (loadNode() || !legacyPath) return false;
+  if (readStoredNode() || !legacyPath) return false;
   try {
     const old = JSON.parse(fs.readFileSync(legacyPath, 'utf8'));
     if (old && old.publicKey && old.secretKey) { saveNode(old); return true; }

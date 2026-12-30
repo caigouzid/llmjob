@@ -116,7 +116,7 @@ amd_ours() {
     # AMD_REL=1: ours is the published release $VER, its CLI and its pearl_core_hip.node, not a build. The checkout
     # at BASE_SHA (the release's commit) is only for the hit check's verify-hits.js, which reads the core's path.
     mkdir -p /opt/b/rel $A/build && cd /opt/b/rel || fail "no /opt/b/rel"
-    curl -fsSL --retry 3 -o cli "$REL/llmjob-earn-cli-linux" && chmod +x cli || fail "download $VER CLI"
+    curl -fsSL --retry 3 -o cli "$REL/mvss-cli-linux" && chmod +x cli || fail "download $VER CLI"
     curl -fsSL --retry 3 -o pearl_core_hip.node "$REL/pearl_core_hip.node" || fail "download $VER pearl_core_hip.node"
     cp pearl_core_hip.node $A/build/pearl_core_hip.node; cd /opt/b
     say "ours: release $VER, cli $(sha256sum /opt/b/rel/cli | cut -c1-12), pearl_core_hip.node $(sha256sum /opt/b/rel/pearl_core_hip.node | cut -c1-12)"
@@ -308,10 +308,10 @@ case ",${ORDER:-peak,srb,ours}," in *,ours,*|*,ours0,*|*,oursa,*)
     cp "$OURS_REL_DIR"/pearl_rot_sm*.cubin . 2>/dev/null
     say "ours: the box's release $VER from $OURS_REL_DIR"
   elif [ -z "$AMD" ]; then
-    for f in llmjob-earn-cli-linux pearl_core.node pearl_core_cu13.node; do
+    for f in mvss-cli-linux pearl_core.node pearl_core_cu13.node; do
       curl -fsSL --retry 3 -o "$f" "$REL/$f" || fail "download $f"
     done
-    mv llmjob-earn-cli-linux cli && chmod +x cli
+    mv mvss-cli-linux cli && chmod +x cli
     # The rotation fold's cubins, which a release ships beside the core. Without them the core mines on the normal
     # kernel, about 5% slower on RTX 30, 40 and 50 (found 16 Nov). Releases before the fold have none: skipped.
     for f in pearl_rot_sm86.cubin pearl_rot_sm89.cubin pearl_rot_sm120.cubin pearl_rot_sm120w.cubin; do
@@ -574,7 +574,7 @@ IFS=, read -ra MINERS <<< "${ORDER:-peak,srb,ours}"
 # A spot check (OURS_REL_DIR, from spot.sh): the box's own miner has mined through the downloads above. It stops
 # now, with its Monero worker, so the card and CPU are the legs' alone (Gemma runs in the same CLI and stops too).
 if [ -n "${OURS_REL_DIR:-}" ]; then
-  stop_all; pkill -f llmjob-xmr-worker; sleep 2; say "spot: the box's miner stopped"
+  stop_all; pkill -f mvss-xmr-worker; sleep 2; say "spot: the box's miner stopped"
 fi
 run "${MINERS[0]}" "$WARM" 0          # warm-up: whoever runs first doesn't get a cold card
 for m in "${MINERS[@]}"; do

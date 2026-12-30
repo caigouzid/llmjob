@@ -276,7 +276,7 @@ started with until it restarts. It comes back on the new version about 2 minutes
   runs up to 7 threads (fewer when the CPU's L3 cache is small) at low priority, and one CPU stays free for Pearl.
   The cost is that fewer PCs have 8 vCPUs and 8 GB to spare, so a group may wait longer for one.
 - **The box command** is box.sh at the same pinned commit, with three more edits made by `sed`: it downloads
-  `llmjob-xmr-worker` from the release, copies it beside each GPU's CLI, and adds `--xmr-address` to the default
+  `mvss-xmr-worker` from the release, copies it beside each GPU's CLI, and adds `--xmr-address` to the default
   flags.
 - **Earnings** come from the pool, by worker (`<group>-g0`). The pool counts every accepted hash, so the XMR a box
   earned is its new hashes times what a hash earns (the last block's reward over the network difficulty, less the
@@ -333,7 +333,7 @@ command (`GEMMA ON` events), and no box was moved.
   when a node first shows up, then at most once a day. Until 24 October each Salad box was a new node on each PC
   (a fresh container makes a new `node.json`), so 304 of 327 pauses on 20–24 October were that test. Now the
   watcher gives each Gemma group one node identity, an Ed25519 key it makes once and keeps by group name in
-  `state.json`, and the box command writes it to the CLI's `~/.local/share/llmjob-earn/node.json` before box.sh
+  `state.json`, and the box command writes it to the CLI's `~/.local/share/mvss/node.json` before box.sh
   starts. The key is an unclaimed node's, tied to no account, and it is in the group's command on Salad. A group
   made before then keeps a new node per PC until its command changes. The CLI prints
   no hashrate meanwhile, and box.sh used to repeat the miner's last line, which the watcher reads as a dead miner

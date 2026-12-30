@@ -42,7 +42,7 @@
 // both pools on 2026-10-20, with no shares sent. The request is the shape we
 // send, not a copy of the probe; the replies are verbatim:
 //   >> {"id":1,"method":"mining.authorize","params":{"wallet":…,"worker":…,
-//        "agent":"llmjob-earn/…","type":"v2"}}
+//        "agent":"mvss/…","type":"v2"}}
 //   << {"id":1,"result":true,"error":null,"type":"v2"}     Kryptex
 //   << {"id":1,"error":null,"result":true,"type":"v2"}     HeroMiners
 // and Kryptex asked without the type: {"id":1,"result":true,"error":null}.

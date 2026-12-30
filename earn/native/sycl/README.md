@@ -1497,7 +1497,7 @@ uses it:
   CLI's environment. Before it, the CLI stops on that word as an unknown
   option, so on an older package add it to `h-run.sh` by hand, before
   `LLMJOB_HIVEOS=1`. An update replaces that file.
-- Linux CLI: `PEARL_SYCL_FOLD=xmx8r ./llmjob-earn-cli-linux …`.
+- Linux CLI: `PEARL_SYCL_FOLD=xmx8r ./mvss-cli-linux …`.
 - Windows: `set PEARL_SYCL_FOLD=xmx8r` (cmd) or `$env:PEARL_SYCL_FOLD="xmx8r"`
   (PowerShell) in the window that then starts the app, or set it as a user
   environment variable. No Intel card has run the Windows build at all.

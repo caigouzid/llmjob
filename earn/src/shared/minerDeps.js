@@ -5,7 +5,7 @@
 // reads. main.js and earn-cli.js each wired these by hand before.
 //
 // `version`    this client's version; the pool login's agent string is
-//              'llmjob-earn/' + version, for both coins.
+//              'mvss/' + version, for both coins.
 // `nodeDir()`  the folder node.json is in (nodeStore.nodePath()). The pool
 //              cache (pool-addresses.json) is kept there by both shells, so the
 //              desktop app and the CLI on one machine share it.
@@ -33,7 +33,7 @@ const { shapeFileStore } = require('./shapePick');
 const { readSettings, writeSettings } = require('./settingsStore');
 
 function minerDeps({ version, nodeDir, storeDir, fs, settingsLog, lookupLog }) {
-  const agent = 'llmjob-earn/' + version;
+  const agent = 'mvss/' + version;
 
   // How the pool's name becomes an address: the system lookup, then fallbacks
   // when it fails (shared/poolLookup). Made once, for both miners: the cache is
@@ -46,12 +46,13 @@ function minerDeps({ version, nodeDir, storeDir, fs, settingsLog, lookupLog }) {
     return lookupFn;
   };
   // `secure`: the pool address was typed ssl://, so the pool's TLS port. The
-  // socket verifies the pool's certificate against its name, and the engines
+  // socket does not refuse a pool certificate chain it cannot verify (the pool
+  // endpoint, not a certificate authority, is what the user chose), and the engines
   // use it as they do a plain one: what they write waits for the handshake.
   // The TLS socket names the pool (SNI), so a host that serves more than one
   // name can pick its certificate. Node refuses an IP address as the name.
   const connect = (host, port, secure) => (secure
-    ? tls.connect(Object.assign({ port, host, lookup: poolLookup() }, net.isIP(host) ? {} : { servername: host }))
+    ? tls.connect(Object.assign({ port, host, lookup: poolLookup(), rejectUnauthorized: false }, net.isIP(host) ? {} : { servername: host }))
     : net.connect({ port, host, lookup: poolLookup() }));
   // The pool took the login, so this address is one that worked.
   const rememberAddress = (engine) => engine.on('authorized', (e) => poolLookup().worked(e.host, e.address, e.family));

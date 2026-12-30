@@ -63,11 +63,11 @@ function regionChoices() {
 }
 
 const USAGE = [
-  'LLMJob Earn — headless Pearl (PRL) miner for Linux',
+  'MVSS — headless Pearl (PRL) miner for Linux',
   '',
-  'Usage: llmjob-earn-cli --address <prl1p…> [options]',
-  '       llmjob-earn-cli connect --token <pairing-token>   Link this box to your LLMJob account',
-  '       llmjob-earn-cli update                            Update the CLI to the latest release',
+  'Usage: mvss-cli --address <prl1p…> [options]',
+  '       mvss-cli connect --token <pairing-token>   Link this box to your LLMJob account',
+  '       mvss-cli update                            Update the CLI to the latest release',
   '',
   'Required:',
   '  -a, --address <prl1p…>   Your Pearl payout address',
@@ -83,7 +83,7 @@ const USAGE = [
   '      --llm-model <path>   Path to a GGUF model file (default: download the',
   '                           bundled small model on first run)',
   '      --model-dir <path>   Folder for downloaded models (default:',
-  '                           $LLMJOB_MODEL_DIR, else .local/share/llmjob-earn/llm',
+  '                           $LLMJOB_MODEL_DIR, else .local/share/mvss/llm',
   '                           in your user\'s home, even when HOME points',
   '                           elsewhere)',
   '      --gate-port <port>   Port the LLM gate serves on (default: 8000). The gate',

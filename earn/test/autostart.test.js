@@ -46,17 +46,17 @@ describe('autostart', () => {
 
   test('the Linux entry lives in the autostart folder of the config home', () => {
     expect(linuxAutostartFile('/home/u/.config'))
-      .toBe(path.join('/home/u/.config', 'autostart', 'llmjob-earn.desktop'));
+      .toBe(path.join('/home/u/.config', 'autostart', 'mvss.desktop'));
   });
 
   test('the entry runs the AppImage hidden', () => {
-    const entry = linuxDesktopEntry('/home/u/LLMJob-Earn.AppImage');
+    const entry = linuxDesktopEntry('/home/u/MVSS.AppImage');
     expect(entry.split('\n')).toEqual([
       '[Desktop Entry]',
       'Type=Application',
-      'Name=LLMJob Earn',
+      'Name=MVSS',
       'Comment=Mine Pearl with your GPU',
-      'Exec="/home/u/LLMJob-Earn.AppImage" --hidden',
+      'Exec="/home/u/MVSS.AppImage" --hidden',
       'Terminal=false',
       'X-GNOME-Autostart-enabled=true',
       '',
@@ -77,11 +77,11 @@ describe('autostart', () => {
   // own switch for it: rewriting it whole re-enabled an entry the user had
   // turned off.
   test('pointing an entry at a new AppImage changes only its Exec line', () => {
-    const fresh = linuxDesktopEntry('/home/u/LLMJob-Earn-0.5.15.AppImage');
-    const old = linuxDesktopEntry('/home/u/LLMJob-Earn-0.5.14.AppImage')
+    const fresh = linuxDesktopEntry('/home/u/MVSS-0.5.15.AppImage');
+    const old = linuxDesktopEntry('/home/u/MVSS-0.5.14.AppImage')
       .replace('X-GNOME-Autostart-enabled=true', 'X-GNOME-Autostart-enabled=false\nHidden=true');
     const next = retargetDesktopEntry(old, fresh);
-    expect(execLine(next)).toBe('Exec="/home/u/LLMJob-Earn-0.5.15.AppImage" --hidden');
+    expect(execLine(next)).toBe('Exec="/home/u/MVSS-0.5.15.AppImage" --hidden');
     expect(next).toContain('X-GNOME-Autostart-enabled=false\nHidden=true');
     expect(retargetDesktopEntry(next, fresh)).toBe(next);
   });
@@ -99,10 +99,10 @@ describe('autostart', () => {
 
   test('macOS: a LaunchAgent in the user\'s LaunchAgents folder runs the app hidden', () => {
     expect(macLaunchAgentFile('/Users/u'))
-      .toBe(path.join('/Users/u', 'Library', 'LaunchAgents', 'com.llmjob.earn.plist'));
-    const plist = macLaunchAgent('/Applications/R&D <test>/LLMJob Earn.app/Contents/MacOS/LLMJob Earn');
-    expect(plist).toContain('<string>com.llmjob.earn</string>');
-    expect(plist).toContain('<string>/Applications/R&amp;D &lt;test&gt;/LLMJob Earn.app/Contents/MacOS/LLMJob Earn</string>\n'
+      .toBe(path.join('/Users/u', 'Library', 'LaunchAgents', 'com.mvss.app.plist'));
+    const plist = macLaunchAgent('/Applications/R&D <test>/MVSS.app/Contents/MacOS/MVSS');
+    expect(plist).toContain('<string>com.mvss.app</string>');
+    expect(plist).toContain('<string>/Applications/R&amp;D &lt;test&gt;/MVSS.app/Contents/MacOS/MVSS</string>\n'
       + '    <string>--hidden</string>');
     expect(plist).toContain('<key>RunAtLoad</key>\n  <true/>');
   });

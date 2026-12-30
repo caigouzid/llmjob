@@ -33,11 +33,11 @@ done
 # ignores it and keeps writing until the CLI exits. -a appends, as HiveOS's own
 # miners do: a restart within 30 s skips log rotation, and that crashed run's
 # log is the one worth keeping.
-env LLMJOB_HIVEOS=1 "${envs[@]}" ./llmjob-earn-cli-linux "${args[@]}" 2>&1 | tee -i -a "$log"
+env LLMJOB_HIVEOS=1 "${envs[@]}" ./mvss-cli-linux "${args[@]}" 2>&1 | tee -i -a "$log"
 code=${PIPESTATUS[0]}
 
 # A version an update swapped in is on trial (.update-trial) until it hashes,
-# and the version before it waits in llmjob-earn.prev. If it ends with an error
+# and the version before it waits in mvss.prev. If it ends with an error
 # before then, put the old version back, and have it skip this one for a day.
 # The loop then starts the old version's h-run.sh.
 dir=$(pwd -P)
@@ -62,7 +62,7 @@ if [[ $code -ne 0 && -f .update-trial && -d $dir.prev ]]; then
     if mv "$dir.prev" "$dir"; then
       rm -rf "$dir.failed"
       printf 'SKIP_VERSION=%s\nSKIP_UNTIL=%s\n' "$to" "$(( $(date +%s) + 86400 ))" > "$dir/.update-skip"
-      text="LLMJob Earn v$to stopped with an error (exit code $code), so this rig went back to v$from. It tries v$to again in a day."
+      text="MVSS v$to stopped with an error (exit code $code), so this rig went back to v$from. It tries v$to again in a day."
       echo "$text" | tee -a "$log"
       command -v message >/dev/null && message warning "$text" >/dev/null 2>&1
     else

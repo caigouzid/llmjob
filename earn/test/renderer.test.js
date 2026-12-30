@@ -4,7 +4,7 @@
 /* global window, document */
 
 // Drives src/renderer/renderer.js against the real index.html markup with a
-// fully stubbed window.llmjob bridge. Each load() re-requires the module into
+// fully stubbed window.mvss bridge. Each load() re-requires the module into
 // a fresh DOM; captured on* callbacks let tests fire main-process events.
 
 const fs = require('fs');
@@ -83,6 +83,8 @@ function makeFullApi() {
       defaults: { region: 'us2', worker: 'this-rig' },
     }),
     detectGpu: jest.fn().mockResolvedValue('RTX 4090'),
+    listGpuControl: jest.fn().mockResolvedValue({ ok: true, cards: [], settings: {} }),
+    applyGpuControl: jest.fn().mockResolvedValue({ ok: true, errors: [], settings: {}, live: { ok: true, cards: [] } }),
     detectRegion: jest.fn().mockResolvedValue('eu1'),
     getBalance: jest.fn().mockResolvedValue({ earned: 1234.5678, usd: 12.3 }),
     getLlmStatus: jest.fn().mockResolvedValue(null),
@@ -97,6 +99,7 @@ function makeFullApi() {
     onNodeStatus: jest.fn((cb) => { cbs.node = cb; }),
     openNodeDashboard: jest.fn(),
     startMiner: jest.fn(),
+    saveSettings: jest.fn().mockResolvedValue(true),
     stopMiner: jest.fn(),
     retryLlm: jest.fn(),
     openExternal: jest.fn(),
@@ -145,8 +148,8 @@ function loadRenderer({ api, noApi, resizeObserver, mutate } = {}) {
   jest.resetModules();
   document.body.innerHTML = BODY;
   if (mutate) mutate();
-  if (noApi) delete window.llmjob;
-  else window.llmjob = api || {};
+  if (noApi) delete window.mvss;
+  else window.mvss = api || {};
   rafQueue = [];
   window.requestAnimationFrame = (cb) => { rafQueue.push(cb); return rafQueue.length; };
   if (resizeObserver) window.ResizeObserver = resizeObserver;
@@ -168,7 +171,7 @@ beforeEach(() => { jest.useFakeTimers(); });
 afterEach(() => {
   jest.clearAllTimers();
   jest.useRealTimers();
-  delete window.llmjob;
+  delete window.mvss;
   delete window.ResizeObserver;
   delete ROStub.cb;
   delete ROStub.observed;
@@ -189,24 +192,21 @@ describe('boot with the full bridge', () => {
     await boot({ api });
     expect($('addr-input').value).toBe(ADDR);
     expect($('set-worker').value).toBe('w1');
-    // One menu for pool and server: a group per pool, headed by its fees, with
-    // its servers under it, each the flag and the place.
-    const opts = Array.from($('set-pool').options).map((o) => o.value);
-    expect(opts).toEqual(['herominers:us2', 'herominers:eu1', 'kryptex:us', 'kryptex:eu']);
-    expect(Array.from($('set-pool').querySelectorAll('optgroup')).map((g) => g.label))
-      .toEqual(['HeroMiners · fees 0% Pearl, 0.9% Monero', 'Kryptex · fees 3% Pearl, 1% Monero']);
-    expect($('set-pool').options[0].textContent).toBe('US Dallas');
-    // A screen reader reads an option without its group, so each names its pool.
-    expect($('set-pool').options[0].getAttribute('aria-label')).toBe('HeroMiners, Dallas');
+    // The preset servers are suggestions in the editable address box.
+    const opts = Array.from($('pool-endpoints').options).map((o) => o.value);
+    expect(opts).toEqual([
+      'us2.pearl.herominers.com:1200', 'eu1.pearl.herominers.com:1200',
+      'prl-us.kryptex.network:7048', 'prl-eu.kryptex.network:7048',
+    ]);
+    expect($('pool-endpoints').options[0].label).toBe('HeroMiners · Dallas · fees 0% Pearl, 0.9% Monero');
     // The saved region stands. Detection used to replace it on every launch,
     // and the next START saved the replacement.
-    expect($('set-pool').value).toBe('herominers:us2');
+    expect($('set-pool').value).toBe('us2.pearl.herominers.com:1200');
     // The pool's name in front of the server, with room made for it.
     expect($('pool-name').textContent).toBe('HeroMiners · ');
     // That name is hidden from screen readers, so the select's own name has it.
     expect($('set-pool').getAttribute('aria-label')).toBe('Pool: HeroMiners');
     expect($('set-pool').style.getPropertyValue('--pool-ch')).toBe('13');
-    expect($('set-pool').style.getPropertyValue('--pool-ch-max')).toBe('13');
     expect(api.detectRegion).not.toHaveBeenCalled();
     expect($('device-label').textContent).toBe('RTX 4090');
     expect($('balance').textContent).toBe('1,234.568');
@@ -222,6 +222,160 @@ describe('boot with the full bridge', () => {
     expect($('chat-stopped-model').textContent).toBe('the local model');
     expect($('api-model').textContent).toBe('—');
     expect($('api-model-meta').textContent).toBe('');
+  });
+
+  it('renders every NVIDIA card in GPU Control and applies one card independently', async () => {
+    const { api } = makeFullApi();
+    const card = (index, name) => ({
+      index, name, tempC: 61 + index, powerW: 180, powerLimitW: 250, powerMinW: 100, powerMaxW: 300,
+      fanPercent: 55, coreClockMhz: 2500, memClockMhz: 13001, coreMaxClockMhz: 3000, memMaxClockMhz: 14001,
+    });
+    const cards = [card(0, 'NVIDIA GeForce RTX 5070'), card(1, 'NVIDIA GeForce RTX 5070')];
+    const saved0 = { powerLimitW: 220, fanPercent: 70, coreClockMhz: 2200, memClockMhz: 7001 };
+    api.getSettings.mockResolvedValue({
+      address: ADDR, worker: 'w1', region: 'us2', regionSaved: true, gpuControl: { 0: saved0 },
+    });
+    api.listGpuControl.mockResolvedValue({ ok: true, cards, settings: { 0: saved0 } });
+    api.applyGpuControl.mockResolvedValue({
+      ok: true,
+      errors: [],
+      settings: { 0: saved0, 1: { powerLimitW: 210, fanPercent: 75, coreClockMhz: 2100, memClockMhz: 7001 } },
+      live: { ok: true, cards },
+    });
+    await boot({ api });
+
+    const rows = $('gpu-control-list').querySelectorAll('.gpu-card');
+    expect(rows).toHaveLength(2);
+    expect(rows[0].textContent).toContain('GPU 0 · NVIDIA GeForce RTX 5070');
+    expect(rows[0].querySelector('.gpu-card-readings').textContent).toContain('fan 55%');
+    expect(rows[0].querySelector('[data-gpu-field="powerLimitW"]').value).toBe('220');
+    expect(rows[1].querySelector('[data-gpu-field="powerLimitW"]').value).toBe('');
+
+    setInput(rows[1].querySelector('[data-gpu-field="powerLimitW"]'), '210');
+    setInput(rows[1].querySelector('[data-gpu-field="fanPercent"]'), '75');
+    setInput(rows[1].querySelector('[data-gpu-field="coreClockMhz"]'), '2100');
+    setInput(rows[1].querySelector('[data-gpu-field="memClockMhz"]'), '7001');
+    click(rows[1].querySelector('.gpu-actions .chip'));
+    await flush();
+
+    expect(api.applyGpuControl).toHaveBeenCalledWith(1, {
+      powerLimitW: 210,
+      fanPercent: 75,
+      coreClockMhz: 2100,
+      memClockMhz: 7001,
+    });
+    expect(rows[1].querySelector('.gpu-card-status').textContent).toContain('Applied');
+
+    click(rows[1].querySelectorAll('.gpu-actions .chip')[1]);
+    await flush();
+    expect(api.applyGpuControl).toHaveBeenLastCalledWith(1, {
+      powerLimitW: null,
+      fanPercent: null,
+      coreClockMhz: null,
+      memClockMhz: null,
+    });
+    expect(rows[1].querySelector('[data-gpu-field="powerLimitW"]').value).toBe('');
+
+    setInput(rows[1].querySelector('[data-gpu-field="powerLimitW"]'), '1.5');
+    click(rows[1].querySelector('.gpu-actions .chip'));
+    expect(rows[1].querySelector('.gpu-card-status').textContent).toContain('whole numbers');
+
+    delete api.applyGpuControl;
+    setInput(rows[1].querySelector('[data-gpu-field="powerLimitW"]'), '220');
+    click(rows[1].querySelector('.gpu-actions .chip'));
+    expect(rows[1].querySelector('.gpu-card-status').textContent).toContain('whole numbers');
+  });
+
+  it('handles GPU control empty answers, driver failures and IPC rejection', async () => {
+    const { api } = makeFullApi();
+    const cards = [{
+      index: 0, name: 'RTX 5070', tempC: null, powerW: 181.25, powerLimitW: 250,
+      powerMinW: null, powerMaxW: null, fanPercent: null, coreClockMhz: 2500.5, memClockMhz: null,
+    }];
+    api.listGpuControl.mockResolvedValue({ ok: true, cards, settings: {} });
+    await boot({ api });
+    const row = $('gpu-control-list').querySelector('.gpu-card');
+    expect(row.querySelector('.gpu-card-readings').textContent).toContain('— ·');
+    expect(row.querySelector('.gpu-card-readings').textContent).toContain('181.3W');
+    expect(row.querySelector('.gpu-card-clocks').textContent).toContain('2500.5 MHz');
+
+    const apply = row.querySelector('.gpu-actions .chip');
+    api.applyGpuControl.mockResolvedValueOnce(null);
+    click(apply);
+    await flush();
+    expect(row.querySelector('.gpu-card-status').textContent).toBe('Applying…');
+
+    api.applyGpuControl.mockResolvedValueOnce({ ok: false });
+    click(apply);
+    await flush();
+    expect(row.querySelector('.gpu-card-status').textContent).toBe('');
+    expect(row.querySelector('.gpu-card-status').classList.contains('err')).toBe(true);
+
+    api.applyGpuControl.mockRejectedValueOnce(new Error('administrator rights required'));
+    click(apply);
+    await flush();
+    expect(row.querySelector('.gpu-card-status').textContent).toBe('administrator rights required');
+
+    api.applyGpuControl.mockRejectedValueOnce(null);
+    click(apply);
+    await flush();
+    expect(row.querySelector('.gpu-card-status').textContent).toBe('Could not apply the GPU settings');
+  });
+
+  it('shows GPU control empty and error states, refreshes readings, and survives IPC failure', async () => {
+    const { api } = makeFullApi();
+    api.listGpuControl.mockResolvedValueOnce(null);
+    await boot({ api });
+    expect($('gpu-control-list').textContent).toContain('No NVIDIA GPU');
+    expect($('gpu-control-note').textContent).toContain('Blank plus Apply');
+
+    const card = {
+      index: 0, name: 'RTX 5070', tempC: 60, powerW: 180, powerLimitW: 250,
+      powerMinW: 100, powerMaxW: 300, fanPercent: 50, coreClockMhz: 2400, memClockMhz: 13001,
+    };
+    api.listGpuControl.mockResolvedValue({ ok: true, cards: [card], settings: {} });
+    click($('gpu-control-refresh'));
+    await flush();
+    const row = $('gpu-control-list').querySelector('.gpu-card');
+    expect(row.querySelector('.gpu-card-readings').textContent).toContain('fan 50%');
+
+    card.fanPercent = 61;
+    click($('gpu-control-refresh'));
+    await flush();
+    expect(row.querySelector('.gpu-card-readings').textContent).toContain('fan 61%');
+
+    row.remove();
+    click($('gpu-control-refresh'));
+    await flush();
+    expect($('gpu-control-list').querySelector('.gpu-card')).toBeNull();
+
+    api.listGpuControl.mockRejectedValueOnce(new Error('NVML missing'));
+    click($('gpu-control-refresh'));
+    await flush();
+    expect($('gpu-control-note').textContent).toContain('NVML missing');
+    expect($('gpu-control-list').textContent).toContain('NVML missing');
+
+    api.listGpuControl.mockRejectedValueOnce(null);
+    click($('gpu-control-refresh'));
+    await flush();
+    expect($('gpu-control-list').textContent).toContain('GPU control is unavailable');
+  });
+
+  it('tolerates a document without the GPU control nodes and polls while Settings is open', async () => {
+    const { api } = makeFullApi();
+    api.listGpuControl.mockResolvedValue({ ok: true, cards: [], settings: {} });
+    await boot({
+      api,
+      mutate: () => {
+        document.getElementById('gpu-control-list').remove();
+        document.getElementById('gpu-control-refresh').remove();
+      },
+    });
+    click($('btn-settings'));
+    api.listGpuControl.mockClear();
+    jest.advanceTimersByTime(5000);
+    await flush();
+    expect(api.listGpuControl).toHaveBeenCalled();
   });
 
   // The window lives on in the tray for weeks, with a line for every accepted
@@ -245,31 +399,30 @@ describe('boot with the full bridge', () => {
     const { api } = makeFullApi();
     api.getSettings.mockResolvedValue({ address: ADDR, worker: 'w1', region: 'eu', regionSaved: true, pool: 'kryptex' });
     await boot({ api });
-    expect($('set-pool').value).toBe('kryptex:eu');
+    expect($('set-pool').value).toBe('prl-eu.kryptex.network:7048');
     expect($('pool-name').textContent).toBe('Kryptex · ');
     expect($('set-pool').getAttribute('aria-label')).toBe('Pool: Kryptex');
     // The longer name's room goes on the right, so the menu keeps its width.
-    expect(['--pool-ch', '--pool-ch-max'].map((v) => $('set-pool').style.getPropertyValue(v))).toEqual(['10', '13']);
+    expect($('set-pool').style.getPropertyValue('--pool-ch')).toBe('10');
     expect(api.getBalance).toHaveBeenCalledWith(ADDR, 'kryptex');
     expect($('balance').textContent).toBe('1,234.568');
 
     const pick = (value) => {
-      $('set-pool').value = value;
-      $('set-pool').dispatchEvent(new window.Event('change', { bubbles: true }));
+      setInput($('set-pool'), value);
     };
     let pay;
     api.getBalance.mockImplementationOnce(() => new Promise((r) => { pay = r; }));
-    pick('herominers:eu1');
+    pick('eu1.pearl.herominers.com:1200');
     expect(api.getBalance).toHaveBeenLastCalledWith(ADDR, 'herominers');
     expect($('balance').textContent).toBe('—');
     expect($('pool-name').textContent).toBe('HeroMiners · ');
     expect($('set-pool').getAttribute('aria-label')).toBe('Pool: HeroMiners');
-    pick('kryptex:eu');
+    pick('prl-eu.kryptex.network:7048');
     pay({ earned: 99, usd: 1 });
     await flush();
     expect($('balance').textContent).toBe('1,234.568');
     const reads = api.getBalance.mock.calls.length;
-    pick('kryptex:us');
+    pick('prl-us.kryptex.network:7048');
     expect(api.getBalance).toHaveBeenCalledTimes(reads);
     expect($('balance').textContent).toBe('1,234.568');
 
@@ -280,13 +433,125 @@ describe('boot with the full bridge', () => {
     expect($('set-pool').disabled).toBe(false);
   });
 
+  it('accepts and persists a custom TLS pool address as it is typed', async () => {
+    const { api } = makeFullApi();
+    await boot({ api });
+    setInput($('set-pool'), '  stratum+ssl://pool.example:4444  ');
+    expect($('pool-name').textContent).toBe('Custom · ');
+    expect($('set-pool').getAttribute('aria-label')).toBe('Pool: custom');
+    jest.advanceTimersByTime(400);
+    expect(api.saveSettings).toHaveBeenLastCalledWith({
+      endpoint: 'ssl://pool.example:4444', pool: 'herominers', region: 'us2', worker: 'w1',
+    });
+    click($('btn-start'));
+    expect(api.startMiner).toHaveBeenLastCalledWith(expect.objectContaining({
+      endpoint: 'ssl://pool.example:4444', pool: 'herominers', region: 'us2',
+    }));
+  });
+
+  it('keeps a known pool name and balance for its TLS port', async () => {
+    const { api } = makeFullApi();
+    await boot({ api });
+    api.getBalance.mockClear();
+    setInput($('set-pool'), 'stratum+ssl://us2.pearl.herominers.com:4443');
+    expect($('pool-name').textContent).toBe('HeroMiners · ');
+    expect(api.getBalance).not.toHaveBeenCalled(); // the same pool's balance stands
+    jest.advanceTimersByTime(400);
+    expect(api.saveSettings).toHaveBeenLastCalledWith(expect.objectContaining({ endpoint: 'ssl://us2.pearl.herominers.com:4443' }));
+    click($('btn-start'));
+    expect(api.startMiner).toHaveBeenLastCalledWith(expect.objectContaining({ endpoint: 'ssl://us2.pearl.herominers.com:4443', pool: 'herominers' }));
+  });
+
+  it('reloads a saved custom pool endpoint instead of the region default', async () => {
+    const { api } = makeFullApi();
+    api.getSettings.mockResolvedValue({
+      address: ADDR, worker: 'w1', region: 'eu1', regionSaved: true, pool: 'herominers',
+      endpoint: 'stratum+ssl://pool.example:4444',
+    });
+    await boot({ api });
+    expect($('set-pool').value).toBe('stratum+ssl://pool.example:4444');
+    expect($('pool-name').textContent).toBe('Custom · ');
+    expect(api.detectRegion).not.toHaveBeenCalled();
+    click($('btn-start'));
+    expect(api.startMiner).toHaveBeenLastCalledWith(expect.objectContaining({ endpoint: 'ssl://pool.example:4444' }));
+  });
+
+  it('does not overwrite the saved pool endpoint while an edit is not a host and port', async () => {
+    const { api } = makeFullApi();
+    await boot({ api });
+    api.saveSettings.mockClear();
+    setInput($('set-pool'), 'stratum+ssl://https://herominers.com');
+    jest.advanceTimersByTime(400);
+    expect(api.saveSettings).not.toHaveBeenCalled();
+  });
+
+  it('keeps the saved endpoint when START is pressed with an invalid edit in the box', async () => {
+    const { api } = makeFullApi();
+    await boot({ api });
+    setInput($('set-pool'), 'stratum+ssl://pool.example:4444');
+    jest.advanceTimersByTime(400);
+    expect(api.saveSettings).toHaveBeenLastCalledWith(expect.objectContaining({ endpoint: 'ssl://pool.example:4444' }));
+    setInput($('set-pool'), 'stratum+ssl://https://herominers.com');
+    jest.advanceTimersByTime(400);
+    click($('btn-start'));
+    expect(api.startMiner).toHaveBeenLastCalledWith(expect.objectContaining({ endpoint: 'ssl://pool.example:4444' }));
+  });
+
+  it('restores a saved preset endpoint as that pool and server', async () => {
+    const { api } = makeFullApi();
+    api.getSettings.mockResolvedValue({
+      address: ADDR, worker: 'w1', region: 'eu1', regionSaved: true, pool: 'herominers',
+      endpoint: 'us2.pearl.herominers.com:1200',
+    });
+    await boot({ api });
+    expect($('set-pool').value).toBe('us2.pearl.herominers.com:1200');
+    expect($('pool-name').textContent).toBe('HeroMiners · ');
+    click($('btn-start'));
+    expect(api.startMiner).toHaveBeenLastCalledWith(expect.objectContaining({
+      endpoint: '', pool: 'herominers', region: 'us2',
+    }));
+  });
+
+  it('saves a preset as no override, uses the machine worker, and tolerates save failure', async () => {
+    const { api } = makeFullApi();
+    await boot({ api });
+    setInput($('set-worker'), '');
+    setInput($('set-pool'), 'us2.pearl.herominers.com:1200');
+    jest.advanceTimersByTime(400);
+    expect(api.saveSettings).toHaveBeenLastCalledWith({
+      endpoint: '', pool: 'herominers', region: 'us2', worker: 'this-rig',
+    });
+
+    api.saveSettings.mockRejectedValueOnce(new Error('disk full'));
+    setInput($('set-pool'), 'stratum+ssl://pool.example:4444');
+    jest.advanceTimersByTime(400);
+    await flush();
+
+    delete api.saveSettings;
+    setInput($('set-pool'), 'stratum+ssl://other.example:4444');
+    jest.advanceTimersByTime(400);
+    await flush();
+  });
+
+  it('starts with no endpoint when an invalid edit has never been saved', async () => {
+    const { api } = makeFullApi();
+    await boot({ api });
+    setInput($('set-pool'), 'not-a-pool');
+    click($('btn-start'));
+    expect(api.startMiner).toHaveBeenLastCalledWith(expect.objectContaining({ endpoint: '' }));
+    click($('btn-stop'));
+    setInput($('set-pool'), '');
+    click($('btn-start'));
+    expect(api.startMiner).toHaveBeenLastCalledWith(expect.objectContaining({ endpoint: '' }));
+  });
+
   // A fresh install has no region of its own yet, so it takes the nearest.
   it('picks the nearest region only when none was saved', async () => {
     const { api } = makeFullApi();
     api.getSettings.mockResolvedValue({ address: ADDR, worker: 'w1', region: 'us2', regionSaved: false });
     await boot({ api });
     expect(api.detectRegion).toHaveBeenCalledTimes(1);
-    expect($('set-pool').value).toBe('herominers:eu1');
+    expect($('set-pool').value).toBe('eu1.pearl.herominers.com:1200');
   });
 
   // Detection measures HeroMiners' servers, so it leaves a Kryptex pick alone.
@@ -295,7 +560,7 @@ describe('boot with the full bridge', () => {
     api.getSettings.mockResolvedValue({ address: ADDR, worker: 'w1', region: 'us', regionSaved: false, pool: 'kryptex' });
     await boot({ api });
     expect(api.detectRegion).toHaveBeenCalledTimes(1);
-    expect($('set-pool').value).toBe('kryptex:us');
+    expect($('set-pool').value).toBe('prl-us.kryptex.network:7048');
   });
 
   // A cleared Worker box falls back to this machine's name, which the box shows
@@ -603,8 +868,8 @@ describe('boot with the full bridge', () => {
     click(document.querySelector('[data-mode="auto"]'));
     click($('btn-start'));
     expect(api.startMiner).toHaveBeenCalledWith({
-      address: ADDR, worker: 'w1', region: 'us2', mode: 'auto', mdlAddress: '', shareLlm: false,
-      cpuMining: false, xmrAddress: '', cpuThreads: 0, pool: 'herominers',
+      endpoint: '', address: ADDR, worker: 'w1', region: 'us2', mode: 'auto', mdlAddress: '', shareLlm: false,
+      cpuMining: false, xmrAddress: '', cpuThreads: 0, pool: 'herominers', gpuControl: {},
     });
     expect($('addr-static').hidden).toBe(false);
     expect($('addr-static').textContent).toBe(ADDR);
@@ -613,7 +878,7 @@ describe('boot with the full bridge', () => {
     expect($('mine-dot').className).toBe('dot2 busy');
     expect($('mine-detail').textContent).toBe('Starting…');
     expect($('mine-detail').classList.contains('quiet')).toBe(false);
-    expect($('log-term').textContent).toMatch(/starting LLMJob Earn/);
+    expect($('log-term').textContent).toMatch(/starting MVSS/);
     // live stats: multi-point chart + gpu label. main sends temp 0 until the
     // engine has a reading.
     cbs.stats({ total: '1.2', acceptedLabel: '34', uptime: '5m 00s', estDay: '$0.42', gpu: 'gpu-live', temp: 0, points: [1, 2, 3] });
@@ -693,8 +958,8 @@ describe('boot with the full bridge', () => {
     // No mode falls back to 'auto', the default everywhere else. It used to be
     // 'mining', a run without the LLM that nobody chose.
     expect(api.startMiner).toHaveBeenLastCalledWith({
-      address: ADDR, worker: 'this-rig', region: 'us2', mode: 'auto', mdlAddress: '', shareLlm: false,
-      cpuMining: false, xmrAddress: '', cpuThreads: 0, pool: 'herominers',
+      endpoint: '', address: ADDR, worker: 'this-rig', region: 'us2', mode: 'auto', mdlAddress: '', shareLlm: false,
+      cpuMining: false, xmrAddress: '', cpuThreads: 0, pool: 'herominers', gpuControl: {},
     });
     // A new run forgets the last run's card, so an engine that names none (an
     // older core, or a rig with no CUDA device list to report) shows the detected
@@ -1188,9 +1453,9 @@ describe('partial bridge (fallback settings, missing action methods)', () => {
     expect($('addr-input').value).toBe('');
     // No config, so no machine name to fall back to; main fills the default.
     expect($('set-worker').value).toBe('');
-    expect($('set-pool').options).toHaveLength(0);
+    expect($('pool-endpoints').options).toHaveLength(0);
     // No pools from main, so no pool name to give.
-    expect($('set-pool').getAttribute('aria-label')).toBe('Pool');
+    expect($('set-pool').getAttribute('aria-label')).toBe('Pool: custom');
     // A falsy stored mode falls back to DEFAULT_MODE, not to mining-only:
     // mining-only switches the LLM off silently, which reads as "the LLM is
     // broken" with nothing in the logs to say otherwise.
@@ -1253,16 +1518,16 @@ describe('partial bridge (fallback settings, missing action methods)', () => {
 });
 
 describe('no bridge at all', () => {
-  it('boots and stays interactive with window.llmjob missing', async () => {
+  it('boots and stays interactive with window.mvss missing', async () => {
     await boot({ noApi: true });
-    expect($('set-pool').options).toHaveLength(0);
+    expect($('pool-endpoints').options).toHaveLength(0);
     expect($('chat-suggestions').children).toHaveLength(3);
     expect($('mode-hint').textContent).toMatch(/Balances mining/); // default auto
     expect($('device-label').textContent).toBe('GPU · auto-detect');
     // auto mode can start even with no address or miner bridge
     click($('btn-start'));
     expect($('btn-stop').hidden).toBe(false);
-    expect($('log-term').textContent).toMatch(/starting LLMJob Earn/);
+    expect($('log-term').textContent).toMatch(/starting MVSS/);
     click($('btn-stop'));
     // chat gated (llm never comes up)
     setInput($('chat-input'), 'x');
@@ -2058,17 +2323,15 @@ describe('CPU mining', () => {
       },
     });
     await boot({ api });
-    expect($('set-pool').value).toBe('kryptex:eu');
+    expect($('set-pool').value).toBe('prl-eu.kryptex.network:7048');
     expect(api.getXmrBalance).toHaveBeenCalledWith(XMR_ADDR, 'kryptex');
     expect($('xmr-balance').textContent).toBe('0.0125');
     let pay;
     api.getXmrBalance.mockImplementationOnce(() => new Promise((r) => { pay = r; }));
-    $('set-pool').value = 'herominers:us2';
-    change($('set-pool'));
+    setInput($('set-pool'), 'us2.pearl.herominers.com:1200');
     expect(api.getXmrBalance).toHaveBeenLastCalledWith(XMR_ADDR, 'herominers');
     expect($('xmr-balance').textContent).toBe('0.0000');
-    $('set-pool').value = 'kryptex:eu';
-    change($('set-pool'));
+    setInput($('set-pool'), 'prl-eu.kryptex.network:7048');
     pay({ earned: 7 });
     await flush();
     expect($('xmr-balance').textContent).toBe('0.0125');
@@ -2080,7 +2343,7 @@ describe('CPU mining', () => {
     const none = Object.assign({}, CPU, { worker: false });
     let h = cpuApi({}, none);
     await boot({ api: h.api });
-    expect($('cpu-note').textContent).toBe('This build has no CPU miner (llmjob-xmr-worker is not beside the app).');
+    expect($('cpu-note').textContent).toBe('This build has no CPU miner (mvss-xmr-worker is not beside the app).');
     expect($('set-xmr').disabled).toBe(true);
 
     h = cpuApi({ xmrAddress: XMR_ADDR }, none);

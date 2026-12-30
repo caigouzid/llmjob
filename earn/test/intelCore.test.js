@@ -221,7 +221,7 @@ describe('Intel Arc cards from the system (main/probe)', () => {
 // pearlCore.test.js: a rig is a set of files a fake require knows, each addon a
 // spy, and the log is read back line by line.
 describe('loading the Intel core (main/pearlCore)', () => {
-  const EXEC = '/opt/rig/llmjob-earn-cli-linux';
+  const EXEC = '/opt/rig/mvss-cli-linux';
   const CU12_BESIDE = path.join('/opt/rig', 'pearl_core.node');
   const AMD_BESIDE = path.join('/opt/rig', 'pearl_core_hip.node');
   const INTEL_BESIDE = path.join('/opt/rig', 'sycl', 'pearl_core_sycl.node');

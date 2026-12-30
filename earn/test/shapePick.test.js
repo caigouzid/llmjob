@@ -309,7 +309,7 @@ describe('shapeFileStore', () => {
     const { readSettings, writeSettings } = require('../src/shared/settingsStore');
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'shape-store-'));
     try {
-      const file = path.join(root, 'share', 'llmjob-earn', 'launch-shapes.json');
+      const file = path.join(root, 'share', 'mvss', 'launch-shapes.json');
       const log = jest.fn();
       const open = () => shapeFileStore(file, { readSettings, writeSettings, fs, log });
       const first = open();

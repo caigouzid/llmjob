@@ -419,7 +419,7 @@ describe('the packages carry the folder', () => {
     const native = extra.filter((x) => x.to === 'native');
     expect(native).toHaveLength(2);
     for (const r of native) {
-      expect(r.filter).toEqual(['**/*.node', 'pearl_rot_sm89.cubin', 'pearl_rot_sm86.cubin', 'pearl_rot_sm120.cubin', 'pearl_rot_sm120w.cubin', 'llmjob-xmr-worker', 'llmjob-xmr-worker.exe', 'sycl/**']);
+      expect(r.filter).toEqual(['**/*.node', 'pearl_rot_sm89.cubin', 'pearl_rot_sm86.cubin', 'pearl_rot_sm120.cubin', 'pearl_rot_sm120w.cubin', 'mvss-xmr-worker', 'mvss-xmr-worker.exe', 'sycl/**']);
     }
     // That folder is where the loader looks (src/main/pearlCore.js).
     const { INTEL_DIR, FILES, INTEL } = require('../src/shared/coreVariant');
@@ -451,7 +451,7 @@ describe('the packages carry the folder', () => {
     expect(BUILD_CLI).toContain("execFileSync('tar', ['-czf', join(dist, 'pearl_core_sycl-linux.tar.gz'), '-C', dist, 'sycl']);");
     // A stale folder from an earlier build is not left beside a new binary.
     expect(BUILD_CLI.indexOf('rmSync(syclOut, { recursive: true, force: true });')).toBeLessThan(BUILD_CLI.indexOf('mkdirSync(syclOut);'));
-    const publish = slice(MINER_BUILD, '- name: Publish CLI + HiveOS package to release', 'gh release upload "v$VERSION" dist/llmjob-earn-cli-linux');
+    const publish = slice(MINER_BUILD, '- name: Publish CLI + HiveOS package to release', 'gh release upload "v$VERSION" dist/mvss-cli-linux');
     expect(publish).toContain('gh release upload "v$VERSION" dist/pearl_core_sycl-linux.tar.gz --clobber');
     expect(publish).toContain('gh release delete-asset "v$VERSION" pearl_core_sycl-linux.tar.gz --yes');
   });

@@ -1,11 +1,11 @@
 'use strict';
 
-// Renderer UI for the LLMJob Earn window. Pure display + IPC glue — all
+// Renderer UI for the MVSS window. Pure display + IPC glue — all
 // computation (mining, the LLM engine, chat streaming) happens in the main
 // process (../shared + ../main). test/renderer.test.js drives it in jsdom.
 (function () {
   const $ = (id) => document.getElementById(id);
-  const api = window.llmjob || {};
+  const api = window.mvss || {};
 
   const el = {
     // tabs / views
@@ -41,7 +41,8 @@
     connectReach: $('connect-reach'),
     // settings
     modeSeg: $('mode-seg'), modeHint: $('mode-hint'),
-    setWorker: $('set-worker'), setPool: $('set-pool'), poolName: $('pool-name'),
+    setWorker: $('set-worker'), setPool: $('set-pool'), poolName: $('pool-name'), poolEndpoints: $('pool-endpoints'),
+    gpuControlList: $('gpu-control-list'), gpuControlRefresh: $('gpu-control-refresh'), gpuControlNote: $('gpu-control-note'),
     setShare: $('set-share'), shareNote: $('share-note'),
     appVersion: $('app-version'), btnCheckUpdate: $('btn-check-update'), updateCheckLabel: $('update-check-label'), updateStatus: $('update-status'),
     prefTray: $('pref-tray'), prefStartup: $('pref-startup'), prefIdle: $('pref-idle'),
@@ -79,7 +80,12 @@
     address: '', gpu: '', mode: 'auto', mdlAddress: '',
     // The pool both coins mine on (config POOLS). main fills in the default.
     pool: 'herominers',
+    region: 'us',
     poolNames: {},       // pool id -> name, from config.pools
+    endpoint: '',        // the Pearl pool address in Settings, as typed
+    savedEndpoint: '',   // the custom override last saved; '' means a preset/default
+    endpointChoices: [], // the preset endpoints in the box's suggestion list
+    customPool: false,   // the address is a valid endpoint, but not a preset
     shareLlm: false,     // API tab: share the local LLM on port 8000
     // The card the ENGINE says it is mining on, once it says so. `gpu` above is
     // only the startup auto-detect, and on a multi-GPU rig the two can be
@@ -94,6 +100,9 @@
     // computer can do; `cpuView` the CPU line main last sent.
     cpuMining: false, xmrAddress: '', xmrOk: false, xmrChecking: false, xmrError: null, xmrBalance: null, xmrUsd: null, cpuThreads: 0,
     cpu: null, cpuView: null,
+    // Settings → GPU Control: saved per-card targets and the live cards main
+    // last returned. Keys are nvidia-smi/NVML indices as strings.
+    gpuControl: {}, gpuCards: [],
   };
 
   const BAL_REFRESH_MS = 60000; // re-poll the pool balance once a minute
@@ -101,6 +110,7 @@
   // weeks, with a line for every accepted share, and it used to keep them all.
   const LOG_MAX_LINES = 2000;
   let balDebounce = null;
+  let poolSaveTimer = null;
   let updateDismiss = null; // timer to auto-hide a transient update message
   let updateReady = false;  // an update is downloaded — the button installs + restarts
 
@@ -156,6 +166,7 @@
     // ← Back and the tabs relabel it too.
     el.btnLogs.textContent = v === 'logs' ? 'CLOSE LOGS' : 'VIEW LOGS';
     if (v === 'chat' && state.llm.ready) setTimeout(() => el.chatInput.focus(), 0);
+    if (v === 'settings') refreshGpuControl();
     if (v === 'logs') el.logTerm.scrollTop = el.logTerm.scrollHeight;
   }
 
@@ -633,7 +644,7 @@
   // 470px, and the title has all of it.
   function cpuNote() {
     if (state.xmrError) return 'This address won\'t work: ' + state.xmrError + '.';
-    if (cpuNoWorker()) return 'This build has no CPU miner (llmjob-xmr-worker is not beside the app).';
+    if (cpuNoWorker()) return 'This build has no CPU miner (mvss-xmr-worker is not beside the app).';
     const c = state.cpu;
     if (!state.cpuMining || !c) return '';
     if (!c.canMine) return 'Can\'t run here: ' + c.reason + '.';
@@ -737,7 +748,7 @@
   async function refreshXmrBalance() {
     const a = state.xmrAddress.trim();
     const pool = state.pool;
-    if (!state.cpuMining || !state.xmrOk || !api.getXmrBalance) return;
+    if (!state.cpuMining || !state.xmrOk || !api.getXmrBalance || state.customPool) return;
     const b = await api.getXmrBalance(a, pool);
     if (!b || a !== state.xmrAddress.trim() || pool !== state.pool) return;
     state.xmrBalance = b.earned;
@@ -858,7 +869,7 @@
   async function refreshBalance() {
     const addr = state.address.trim();
     const pool = state.pool;
-    if (!isValid(addr) || !api.getBalance) return;
+    if (!isValid(addr) || !api.getBalance || state.customPool) return;
     const b = await api.getBalance(addr, pool);
     if (!b || addr !== state.address.trim() || pool !== state.pool) return;
     el.balance.textContent = fmt3(b.earned);
@@ -959,6 +970,172 @@
     el.logTerm.scrollTop = el.logTerm.scrollHeight;
   }
 
+  // ── GPU Control (Settings): per-card power, fan and clock targets ───────
+  let gpuControlSignature = '';
+
+  function gpuNum(v, suffix) {
+    return v === null || v === undefined || Number.isNaN(Number(v)) ? '—' : Number(v).toFixed(Number(v) % 1 ? 1 : 0) + suffix;
+  }
+
+  function gpuInputNumber(input) {
+    const text = input.value.trim();
+    if (!text) return null;
+    const n = Number(text);
+    return Number.isInteger(n) ? n : NaN;
+  }
+
+  function gpuControlFromRow(row) {
+    const control = {};
+    for (const key of ['powerLimitW', 'fanPercent', 'coreClockMhz', 'memClockMhz']) {
+      control[key] = gpuInputNumber(row.querySelector('[data-gpu-field="' + key + '"]'));
+    }
+    return control;
+  }
+
+  function gpuControlInvalid(control) {
+    return Object.keys(control).some((key) => Number.isNaN(control[key]));
+  }
+
+  function gpuStatus(row, text, error) {
+    const status = row.querySelector('.gpu-card-status');
+    status.textContent = text || '';
+    status.classList.toggle('err', !!error);
+  }
+
+  function updateGpuReadings(row, card) {
+    row.querySelector('.gpu-card-readings').textContent =
+      gpuNum(card.tempC, '°C') + ' · ' + gpuNum(card.powerW, 'W') + ' / ' + gpuNum(card.powerLimitW, 'W')
+      + ' · fan ' + gpuNum(card.fanPercent, '%');
+    row.querySelector('.gpu-card-clocks').textContent =
+      'core ' + gpuNum(card.coreClockMhz, ' MHz') + ' · memory ' + gpuNum(card.memClockMhz, ' MHz')
+      + ' · power range ' + gpuNum(card.powerMinW, '–') + gpuNum(card.powerMaxW, 'W');
+  }
+
+  function gpuCardRow(card) {
+    const row = document.createElement('div');
+    row.className = 'gpu-card';
+    row.dataset.index = String(card.index);
+    const head = document.createElement('div');
+    head.className = 'gpu-card-head';
+    const name = document.createElement('span');
+    name.className = 'gpu-card-name';
+    name.textContent = 'GPU ' + card.index + ' · ' + card.name;
+    name.title = name.textContent;
+    const readings = document.createElement('span');
+    readings.className = 'gpu-card-readings';
+    head.appendChild(name);
+    head.appendChild(readings);
+    const clocks = document.createElement('div');
+    clocks.className = 'gpu-card-clocks';
+    const controls = document.createElement('div');
+    controls.className = 'gpu-controls';
+    const fields = [
+      ['powerLimitW', 'Power W'],
+      ['fanPercent', 'Fan %'],
+      ['coreClockMhz', 'Core MHz'],
+      ['memClockMhz', 'Memory MHz'],
+    ];
+    const saved = state.gpuControl[String(card.index)] || {};
+    for (const [key, label] of fields) {
+      const wrap = document.createElement('label');
+      wrap.className = 'gpu-field';
+      const span = document.createElement('span');
+      span.textContent = label;
+      const input = document.createElement('input');
+      input.className = 'rv-input gpu-input';
+      input.type = 'text';
+      input.inputMode = 'numeric';
+      input.setAttribute('data-gpu-field', key);
+      input.value = saved[key] === null || saved[key] === undefined ? '' : String(saved[key]);
+      wrap.appendChild(span);
+      wrap.appendChild(input);
+      controls.appendChild(wrap);
+    }
+    const actions = document.createElement('div');
+    actions.className = 'gpu-actions';
+    const apply = document.createElement('button');
+    apply.className = 'chip';
+    apply.type = 'button';
+    apply.textContent = 'Apply';
+    const reset = document.createElement('button');
+    reset.className = 'chip';
+    reset.type = 'button';
+    reset.textContent = 'Auto';
+    actions.appendChild(apply);
+    actions.appendChild(reset);
+    controls.appendChild(actions);
+    const status = document.createElement('div');
+    status.className = 'gpu-card-status';
+    row.appendChild(head);
+    row.appendChild(clocks);
+    row.appendChild(controls);
+    row.appendChild(status);
+    updateGpuReadings(row, card);
+
+    const send = (control) => {
+      if (!api.applyGpuControl) return;
+      if (gpuControlInvalid(control)) {
+        gpuStatus(row, 'Use whole numbers, or leave a box blank for the driver default.', true);
+        return;
+      }
+      gpuStatus(row, 'Applying…');
+      Promise.resolve(api.applyGpuControl(card.index, control)).then((result) => {
+        if (!result) return;
+        state.gpuControl = result.settings || state.gpuControl;
+        state.gpuControl[String(card.index)] = control;
+        if (result.live) renderGpuControl(Object.assign({}, result.live, { settings: state.gpuControl }));
+        gpuStatus(row, result.ok ? 'Applied. It is saved and will be applied again at startup.' : (result.errors || []).join('; '), !result.ok);
+      }).catch((e) => gpuStatus(row, e && e.message ? e.message : 'Could not apply the GPU settings', true));
+    };
+    apply.addEventListener('click', () => send(gpuControlFromRow(row)));
+    reset.addEventListener('click', () => {
+      row.querySelectorAll('[data-gpu-field]').forEach((input) => { input.value = ''; });
+      send({ powerLimitW: null, fanPercent: null, coreClockMhz: null, memClockMhz: null });
+    });
+    return row;
+  }
+
+  function renderGpuControl(data) {
+    if (!el.gpuControlList) return;
+    const d = data || {};
+    if (d.settings) state.gpuControl = d.settings;
+    const cards = Array.isArray(d.cards) ? d.cards : [];
+    state.gpuCards = cards;
+    el.gpuControlNote.textContent = d.error
+      ? d.error + '. Power and clock changes can need administrator rights.'
+      : 'Power and clock changes can need administrator rights. Blank plus Apply resets that control to the driver default.';
+    if (!cards.length) {
+      gpuControlSignature = '';
+      el.gpuControlList.innerHTML = '';
+      const empty = document.createElement('div');
+      empty.className = 'gpu-control-empty';
+      empty.textContent = d.error || 'No NVIDIA GPU was found. Fan, power and frequency controls appear here on an NVIDIA rig.';
+      el.gpuControlList.appendChild(empty);
+      return;
+    }
+    const signature = cards.map((card) => card.index + ':' + card.name).join('|');
+    if (signature !== gpuControlSignature) {
+      gpuControlSignature = signature;
+      el.gpuControlList.innerHTML = '';
+      cards.forEach((card) => el.gpuControlList.appendChild(gpuCardRow(card)));
+      return;
+    }
+    cards.forEach((card) => {
+      const row = el.gpuControlList.querySelector('.gpu-card[data-index="' + card.index + '"]');
+      if (row) updateGpuReadings(row, card);
+    });
+  }
+
+  function refreshGpuControl() {
+    if (!api.listGpuControl) return Promise.resolve();
+    return Promise.resolve(api.listGpuControl()).then(renderGpuControl).catch((e) => renderGpuControl({
+      ok: false,
+      cards: [],
+      error: e && e.message ? e.message : 'GPU control is unavailable',
+      settings: state.gpuControl,
+    }));
+  }
+
   // ── Background (Settings): tray, start with the computer, idle-only ──────
   function renderPrefs(p) {
     if (!p) return;
@@ -980,30 +1157,108 @@
     renderMiningState();
   }
 
-  // The pool menu's value is "pool:region", so one choice names both.
-  function poolChoice() {
-    const [pool, region] = el.setPool.value.split(':');
-    return { pool: pool || state.pool, region: region || state.defaultRegion };
+  // Read a typed pool address the way shared/config does: plain TCP schemes are
+  // dropped, TLS schemes become ssl://host:port, and another scheme is no usable
+  // endpoint. Lower-cased only for comparison and storage; pool hostnames are
+  // case-insensitive.
+  function normalizePoolEndpoint(raw) {
+    const typed = String(raw).trim();
+    const tlsScheme = /^(stratum\+ssl|stratum\+tls|ssl|tls):\/\//i;
+    const plainScheme = /^(stratum\+tcp|stratum|tcp):\/\//i;
+    const tls = tlsScheme.test(typed);
+    const text = typed.replace(tls ? tlsScheme : plainScheme, '');
+    if (/^[a-z][a-z0-9+.-]*:\/\//i.test(text)) return '';
+    const rest = text.replace(/\/+$/, '').trim();
+    return rest ? (tls ? 'ssl://' : '') + rest.toLowerCase() : '';
   }
 
-  // The pool's name in front of the server, and the room the select makes for
-  // it and for the longest name (styles .pool-pick). The drawn name is hidden
-  // from screen readers, so the select's own name carries it: three servers
-  // are named the same on both pools.
+  function endpointValid(raw) {
+    const text = normalizePoolEndpoint(raw).replace(/^ssl:\/\//, '');
+    const m = /^(.*):(\d+)$/.exec(text);
+    return !!(m && m[1] && Number(m[2]) >= 1 && Number(m[2]) <= 65535);
+  }
+
+  function endpointForChoice(pool, region) {
+    const byPool = state.endpointChoicesByPool[pool] || {};
+    if (byPool[region]) return byPool[region];
+    if (pool === 'kryptex') return 'prl-' + region + '.kryptex.network:7048';
+    return region + '.pearl.herominers.com:1200';
+  }
+
+  function endpointChoice(raw) {
+    const endpoint = normalizePoolEndpoint(raw);
+    return state.endpointChoices.find((c) => normalizePoolEndpoint(c.endpoint) === endpoint) || null;
+  }
+
+  function endpointHost(raw) {
+    const endpoint = normalizePoolEndpoint(raw).replace(/^ssl:\/\//, '');
+    const m = /^(.*):(\d+)$/.exec(endpoint);
+    return m ? m[1] : null;
+  }
+
+  // A preset endpoint names its pool and server exactly. The same host on
+  // another port — the pool's TLS port, for one — still names that pool and
+  // server, so its fees and balance stay attributed correctly.
+  function endpointPoolChoice(raw) {
+    const exact = endpointChoice(raw);
+    if (exact) return exact;
+    const host = endpointHost(raw);
+    if (!host) return null;
+    return state.endpointChoices.find((c) => endpointHost(c.endpoint) === host) || null;
+  }
+
+  // A recognized endpoint names its pool and server. An unknown custom one
+  // keeps the pool already chosen as a fallback for the shape of the settings
+  // object; customPool keeps it from being used for a balance it does not own.
+  function poolChoice() {
+    const choice = endpointPoolChoice(el.setPool.value);
+    if (choice) return { pool: choice.pool, region: choice.region };
+    return { pool: state.pool, region: state.region };
+  }
+
+  // The pool's name in front of the address. A valid address that is not one
+  // of the presets is marked as custom rather than silently attributed to a
+  // pool it may have nothing to do with.
   function renderPoolName() {
-    const prefix = (name) => (name ? name + ' · ' : '');
-    const name = state.poolNames[poolChoice().pool];
-    const text = prefix(name);
+    const choice = endpointPoolChoice(el.setPool.value);
+    const custom = !choice && endpointValid(el.setPool.value);
+    const name = choice ? state.poolNames[choice.pool] : null;
+    const text = custom ? 'Custom · ' : name ? name + ' · ' : '';
     el.poolName.textContent = text;
-    el.setPool.setAttribute('aria-label', name ? 'Pool: ' + name : 'Pool');
+    el.setPool.setAttribute('aria-label', name ? 'Pool: ' + name : custom ? 'Pool: custom' : 'Pool');
     el.setPool.style.setProperty('--pool-ch', String(text.length));
-    const longest = Math.max(0, ...Object.values(state.poolNames).map((n) => prefix(n).length));
-    el.setPool.style.setProperty('--pool-ch-max', String(longest));
   }
 
   function pickPool(pool, region) {
-    el.setPool.value = pool + ':' + region;
+    el.setPool.value = endpointForChoice(pool, region);
+    state.endpoint = el.setPool.value;
+    state.savedEndpoint = '';
+    state.region = region;
     renderPoolName();
+  }
+
+  // Persist the address as soon as a valid edit settles, so a restart or a
+  // login launch reads it back without waiting for START. While the text is
+  // incomplete or invalid the last valid file is left alone.
+  function savePoolSettings() {
+    if (!api.saveSettings) return;
+    const typed = el.setPool.value.trim();
+    const endpoint = normalizePoolEndpoint(typed);
+    if ((typed && !endpoint) || (endpoint && !endpointValid(endpoint))) return;
+    const choice = poolChoice();
+    const override = endpointChoice(endpoint) ? '' : endpoint;
+    state.savedEndpoint = override;
+    Promise.resolve(api.saveSettings({
+      endpoint: override,
+      pool: choice.pool,
+      region: choice.region,
+      worker: el.setWorker.value.trim() || state.defaultWorker,
+    })).catch(() => {});
+  }
+
+  function queueSavePoolSettings() {
+    if (poolSaveTimer) clearTimeout(poolSaveTimer);
+    poolSaveTimer = setTimeout(savePoolSettings, 400);
   }
 
   // mdlAddress is carried through untouched, never shown. Merge mining is
@@ -1014,7 +1269,16 @@
   // only round-trips what is already there.
   function currentSettings() {
     const choice = poolChoice();
+    const typed = el.setPool.value.trim();
+    const endpoint = normalizePoolEndpoint(typed);
+    // START rewrites settings.json as a whole. A valid edit decides the
+    // endpoint now ('' for a preset); invalid text keeps the override that was
+    // actually saved, rather than deleting it by omitting the key.
+    const override = endpointValid(endpoint)
+      ? (endpointChoice(endpoint) ? '' : endpoint)
+      : (typed ? state.savedEndpoint : '');
     return {
+      endpoint: override,
       address: state.address.trim(),
       worker: el.setWorker.value.trim() || state.defaultWorker,
       region: choice.region,
@@ -1029,6 +1293,9 @@
       xmrAddress: state.xmrAddress.trim(),
       cpuThreads: state.cpuThreads,
       pool: choice.pool,
+      // START rewrites settings.json from this object. GPU Control is saved
+      // when Apply is clicked, and rides along here so START does not erase it.
+      gpuControl: state.gpuControl,
     };
   }
 
@@ -1040,7 +1307,7 @@
     // run's, and a stale one would outrank the new detection.
     state.engineGpu = '';
     renderMiningState();
-    appendLog({ level: 'info', line: 'starting LLMJob Earn…' });
+    appendLog({ level: 'info', line: 'starting MVSS…' });
     if (api.startMiner) api.startMiner(currentSettings());
   }
 
@@ -1143,6 +1410,7 @@
     el.prefTray.addEventListener('change', () => savePref({ closeToTray: el.prefTray.checked }));
     el.prefStartup.addEventListener('change', () => savePref({ runAtStartup: el.prefStartup.checked }));
     el.prefIdle.addEventListener('change', () => savePref({ mineWhenIdle: el.prefIdle.checked }));
+    if (el.gpuControlRefresh) el.gpuControlRefresh.addEventListener('click', refreshGpuControl);
     el.updateBarBtn.addEventListener('click', () => { if (api.installUpdate) api.installUpdate(); });
     el.btnCheckUpdate.addEventListener('click', () => {
       if (updateReady) { if (api.installUpdate) api.installUpdate(); return; }
@@ -1234,12 +1502,20 @@
     });
     // Both balances follow the pool at once: the old pool's figures are not
     // this one's, so they read 0 until the new pool answers. Another server on
-    // the same pool keeps them.
-    el.setPool.addEventListener('change', () => {
+    // the same pool keeps them. The address is free text, so this runs while it
+    // is typed and saves it once a valid edit settles.
+    el.setPool.addEventListener('input', () => {
       renderPoolName();
-      const { pool } = poolChoice();
-      if (pool === state.pool) return;
+      const recognized = endpointPoolChoice(el.setPool.value);
+      const custom = !recognized && endpointValid(el.setPool.value);
+      const { pool, region } = poolChoice();
+      state.region = recognized ? recognized.region : region;
+      const changed = pool !== state.pool || custom !== state.customPool;
       state.pool = pool;
+      state.customPool = custom;
+      state.endpoint = el.setPool.value.trim();
+      queueSavePoolSettings();
+      if (!changed) return;
       resetBalance();
       refreshBalance();
       state.xmrBalance = null;
@@ -1282,24 +1558,25 @@
       state.defaultWorker = cfgDefaults.worker || state.defaultWorker;
       // A cleared box shows the name a START will use.
       el.setWorker.placeholder = state.defaultWorker;
-      // A group per pool, headed by its fees, which come off what the rig
-      // earns, with its servers under it.
+      // The preset pool servers as suggestions in the editable address box.
       const pools = (config && config.pools) || {};
-      el.setPool.innerHTML = '';
+      const endpoints = (config && config.poolEndpoints) || {};
+      state.endpointChoices = [];
+      state.endpointChoicesByPool = {};
+      el.poolEndpoints.innerHTML = '';
       Object.keys(pools).forEach((id) => {
         const p = pools[id];
         state.poolNames[id] = p.name;
-        const group = document.createElement('optgroup');
-        group.label = p.name + ' · fees ' + p.prlFeePct + '% Pearl, ' + p.xmrFeePct + '% Monero';
+        state.endpointChoicesByPool[id] = endpoints[id] || {};
         Object.keys(p.regions).forEach((key) => {
+          const endpoint = state.endpointChoicesByPool[id][key] || endpointForChoice(id, key);
+          state.endpointChoicesByPool[id][key] = endpoint;
+          state.endpointChoices.push({ pool: id, region: key, endpoint });
           const opt = document.createElement('option');
-          opt.value = id + ':' + key;
-          opt.textContent = p.regions[key].flag + ' ' + p.regions[key].name;
-          // A screen reader reads the option alone, without its group.
-          opt.setAttribute('aria-label', p.name + ', ' + p.regions[key].name);
-          group.appendChild(opt);
+          opt.value = endpoint;
+          opt.label = p.name + ' · ' + p.regions[key].name + ' · fees ' + p.prlFeePct + '% Pearl, ' + p.xmrFeePct + '% Monero';
+          el.poolEndpoints.appendChild(opt);
         });
-        el.setPool.appendChild(group);
       });
     }
     let resumeMining = false;
@@ -1310,6 +1587,7 @@
       el.addrInput.value = state.address;
       state.mdlAddress = s.mdlAddress || '';
       state.shareLlm = s.shareLlm === true;
+      state.gpuControl = s.gpuControl && typeof s.gpuControl === 'object' && !Array.isArray(s.gpuControl) ? s.gpuControl : {};
       state.xmrAddress = s.xmrAddress || '';
       state.cpuMining = !!state.xmrAddress.trim();
       state.xmrChecking = state.cpuMining;
@@ -1317,9 +1595,25 @@
       state.cpuThreads = Number(s.cpuThreads) || 0;
       el.setWorker.value = s.worker || state.defaultWorker;
       // main hands back a known pool and a server it has, with a stale
-      // AlphaPool id migrated, so this always names an option that exists.
+      // AlphaPool id migrated. A saved custom endpoint wins over that pair and
+      // is shown as it was typed.
       state.pool = s.pool || state.pool;
-      pickPool(state.pool, s.region || state.defaultRegion);
+      state.region = s.region || state.defaultRegion;
+      if (s.endpoint) {
+        el.setPool.value = s.endpoint;
+        state.endpoint = s.endpoint;
+        const normalized = normalizePoolEndpoint(s.endpoint);
+        state.savedEndpoint = endpointValid(normalized) && !endpointChoice(normalized) ? normalized : '';
+        const choice = endpointPoolChoice(s.endpoint);
+        if (choice) {
+          state.pool = choice.pool;
+          state.region = choice.region;
+        }
+        state.customPool = !choice && endpointValid(s.endpoint);
+        renderPoolName();
+      } else {
+        pickPool(state.pool, s.region || state.defaultRegion);
+      }
       regionSaved = !!s.regionSaved;
       // 'auto' to match shared/llmMode's DEFAULT_MODE, which is what main sends
       // for a fresh install. This fallback only fires on a FALSY stored mode —
@@ -1347,13 +1641,15 @@
         if (!state.mining) showDevice(gpu);
       }
     }
+    refreshGpuControl();
+    setInterval(() => { if (state.view === 'settings') refreshGpuControl(); }, 5000);
     // Only a fresh install picks the nearest region. A saved one is the user's
     // choice: detection used to replace it on every launch, and the next START
     // saved the replacement. Offline at login, that was the US fallback.
     if (api.detectRegion && !state.mining && !regionSaved) {
       const region = await api.detectRegion();
       // Detection measures HeroMiners' servers.
-      if (region && state.pool === 'herominers') pickPool(state.pool, region);
+      if (region && state.pool === 'herominers' && (!endpointValid(el.setPool.value) || endpointChoice(el.setPool.value))) pickPool(state.pool, region);
     }
     if (api.onStats) api.onStats(applyStats);
     if (api.onCpuStats) api.onCpuStats(applyCpuStats);

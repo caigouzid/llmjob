@@ -14,15 +14,15 @@ const path = require('path');
 const HIDDEN_ARG = '--hidden';
 
 // The LaunchAgent's name, the app's id.
-const MAC_AGENT_LABEL = 'com.llmjob.earn';
+const MAC_AGENT_LABEL = 'com.mvss.app';
 
 function launchedHidden(argv) {
   return Array.isArray(argv) && argv.includes(HIDDEN_ARG);
 }
 
-// ~/.config/autostart/llmjob-earn.desktop, or under $XDG_CONFIG_HOME.
+// ~/.config/autostart/mvss.desktop, or under $XDG_CONFIG_HOME.
 function linuxAutostartFile(configHome) {
-  return path.join(configHome, 'autostart', 'llmjob-earn.desktop');
+  return path.join(configHome, 'autostart', 'mvss.desktop');
 }
 
 // The entry's Exec line quotes the path. Inside quotes the spec reserves ", `,
@@ -42,7 +42,7 @@ function linuxDesktopEntry(execPath) {
   return [
     '[Desktop Entry]',
     'Type=Application',
-    'Name=LLMJob Earn',
+    'Name=MVSS',
     'Comment=Mine Pearl with your GPU',
     'Exec=' + quoteExec(execPath) + ' ' + HIDDEN_ARG,
     'Terminal=false',
@@ -63,7 +63,7 @@ function retargetDesktopEntry(current, fresh) {
   return line.test(current) ? current.replace(line, () => exec) : fresh;
 }
 
-// ~/Library/LaunchAgents/com.llmjob.earn.plist.
+// ~/Library/LaunchAgents/com.mvss.app.plist.
 function macLaunchAgentFile(home) {
   return path.join(home, 'Library', 'LaunchAgents', MAC_AGENT_LABEL + '.plist');
 }
@@ -72,7 +72,7 @@ function xmlText(s) {
   return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
-// Runs the app's binary (inside LLMJob Earn.app) with --hidden at login.
+// Runs the app's binary (inside MVSS.app) with --hidden at login.
 function macLaunchAgent(execPath) {
   return [
     '<?xml version="1.0" encoding="UTF-8"?>',

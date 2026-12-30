@@ -4,11 +4,11 @@
 // trial a new version runs on, and the messages it posts to the HiveOS
 // dashboard. The filesystem, download and process side is src/cli/hiveos.js.
 //
-// The package lives in /hive/miners/custom/llmjob-earn. HiveOS installs it once
+// The package lives in /hive/miners/custom/mvss. HiveOS installs it once
 // from the flight sheet's URL and never again while that URL stays the same, so
 // the CLI updates it: it unpacks the release's package beside the installed one,
 // swaps the two folders, and exits. HiveOS's miner loop then starts the new
-// h-run.sh three seconds later. The old folder stays as llmjob-earn.prev until
+// h-run.sh three seconds later. The old folder stays as mvss.prev until
 // the new version has hashed. If it exits with an error before that, the new
 // h-run.sh puts the old folder back and the old version skips the new one for a
 // day.
@@ -84,7 +84,7 @@ function isSkipped(skipText, version, nowMs) {
 
 // The release asset that holds a version's HiveOS package.
 function packageAssetName(version) {
-  return 'llmjob-earn-' + version + '.tar.gz';
+  return 'mvss-' + version + '.tar.gz';
 }
 
 // What a trial should do now: 'pass', 'fail' or 'wait'. `hashing` is whether
@@ -129,13 +129,13 @@ function startupMessage(errors) {
     const bad = /^invalid Pearl address: (.*)$/.exec(addr);
     // A Kryptex account, which v0.7.7 and older could mine to.
     if (bad && isKryptexAccount(bad[1])) {
-      return 'LLMJob Earn can\'t start: Kryptex accounts can\'t be paid any more. '
+      return 'MVSS can\'t start: Kryptex accounts can\'t be paid any more. '
         + 'Put your own Pearl address (prl1p…) in the flight sheet\'s wallet template.';
     }
-    return 'LLMJob Earn can\'t start: ' + (bad ? bad[1] + ' is not a Pearl address' : 'there is no wallet address')
+    return 'MVSS can\'t start: ' + (bad ? bad[1] + ' is not a Pearl address' : 'there is no wallet address')
       + '. Put your prl1p… address in the flight sheet\'s wallet template.';
   }
-  return 'LLMJob Earn can\'t start: ' + list.join('; ') + '. Check Extra config arguments in the flight sheet.';
+  return 'MVSS can\'t start: ' + list.join('; ') + '. Check Extra config arguments in the flight sheet.';
 }
 
 // The dashboard message for a core that is there but would not load. A glibc
@@ -146,16 +146,16 @@ function coreLoadMessage(line) {
   const text = String(line == null ? '' : line);
   const ver = /version [`'](GLIBC|GLIBCXX|CXXABI)_([0-9.]+)' not found/.exec(text);
   if (ver) {
-    return 'LLMJob Earn can\'t mine: this HiveOS image is too old (the mining core needs '
+    return 'MVSS can\'t mine: this HiveOS image is too old (the mining core needs '
       + ver[1] + '_' + ver[2] + '). Update the rig to the latest HiveOS image.';
   }
   if (/lib(amdhip64|hsa-runtime64|amd_comgr|rocprofiler-register)\./.test(text)) {
-    return 'LLMJob Earn can\'t mine: the AMD core needs ROCm 7\'s HIP runtime (libamdhip64.so.7), '
+    return 'MVSS can\'t mine: the AMD core needs ROCm 7\'s HIP runtime (libamdhip64.so.7), '
       + 'and this rig doesn\'t have it. Install rocm-hip-runtime 7.x.';
   }
   const m = /([^\s/]+\.node) is there but would not load: (.*)$/.exec(text);
   const said = m ? m[1] + ' would not load: ' + m[2] : text;
-  return 'LLMJob Earn can\'t mine: ' + (said.length > 280 ? said.slice(0, 279) + '…' : said);
+  return 'MVSS can\'t mine: ' + (said.length > 280 ? said.slice(0, 279) + '…' : said);
 }
 
 // ── The flight sheet's Pool URL ─────────────────────────────────────────────
@@ -266,7 +266,7 @@ function driverMessage(lspciText, procText) {
   if (!slots.length) return null;
   const major = driverMajor(procText);
   if (major != null && major >= MIN_DRIVER_BLACKWELL) return null;
-  return 'LLMJob Earn: ' + (slots.length === 1 ? 'the RTX 50 or other Blackwell card at ' + slots[0] + ' needs'
+  return 'MVSS: ' + (slots.length === 1 ? 'the RTX 50 or other Blackwell card at ' + slots[0] + ' needs'
     : slots.length + ' RTX 50 or other Blackwell cards need') + ' NVIDIA driver ' + MIN_DRIVER_BLACKWELL
     + ' or newer, and this rig has ' + (major == null ? 'none loaded' : major)
     + '. Run nvidia-driver-update in Hive Shell.';

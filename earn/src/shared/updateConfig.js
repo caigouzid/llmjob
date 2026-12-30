@@ -20,7 +20,7 @@ const UPDATE_CONFIG = [
   'repo: llmjob',
   'provider: github',
   'releaseType: release',
-  'updaterCacheDirName: llmjob-earn-updater',
+  'updaterCacheDirName: mvss-updater',
   '',
 ].join('\n');
 

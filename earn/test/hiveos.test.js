@@ -4,8 +4,8 @@ const H = require('../src/shared/hiveos');
 
 describe('parseKeyValues', () => {
   test('reads KEY=VALUE lines and drops comments, blanks and quotes', () => {
-    const text = '# a manifest\nCUSTOM_NAME=llmjob-earn\r\n\nCUSTOM_VERSION="0.7.0"\nLABEL=\'x\'\nnot a pair\n=nokey\n';
-    expect(H.parseKeyValues(text)).toEqual({ CUSTOM_NAME: 'llmjob-earn', CUSTOM_VERSION: '0.7.0', LABEL: 'x' });
+    const text = '# a manifest\nCUSTOM_NAME=mvss\r\n\nCUSTOM_VERSION="0.7.0"\nLABEL=\'x\'\nnot a pair\n=nokey\n';
+    expect(H.parseKeyValues(text)).toEqual({ CUSTOM_NAME: 'mvss', CUSTOM_VERSION: '0.7.0', LABEL: 'x' });
   });
 
   test('nothing in, nothing out', () => {
@@ -49,7 +49,7 @@ describe('isSkipped', () => {
 });
 
 test('packageAssetName is the versioned tarball', () => {
-  expect(H.packageAssetName('0.7.0')).toBe('llmjob-earn-0.7.0.tar.gz');
+  expect(H.packageAssetName('0.7.0')).toBe('mvss-0.7.0.tar.gz');
 });
 
 describe('trialVerdict', () => {
@@ -88,15 +88,15 @@ describe('dashboard posts', () => {
 describe('startupMessage', () => {
   test('a bad address points at the wallet template', () => {
     expect(H.startupMessage(['invalid Pearl address: krxXYZ', 'unknown option: --x']))
-      .toBe('LLMJob Earn can\'t start: krxXYZ is not a Pearl address. Put your prl1p… address in the flight sheet\'s wallet template.');
+      .toBe('MVSS can\'t start: krxXYZ is not a Pearl address. Put your prl1p… address in the flight sheet\'s wallet template.');
     expect(H.startupMessage(['--address is required (your prl1p… payout address)']))
-      .toBe('LLMJob Earn can\'t start: there is no wallet address. Put your prl1p… address in the flight sheet\'s wallet template.');
+      .toBe('MVSS can\'t start: there is no wallet address. Put your prl1p… address in the flight sheet\'s wallet template.');
   });
 
   // v0.7.7 and older mined to a Kryptex account; v0.7.8 says plainly why it won't.
   test('a Kryptex account is told Kryptex accounts are no longer paid', () => {
     expect(H.startupMessage(['invalid Pearl address: miner@example.com']))
-      .toBe('LLMJob Earn can\'t start: Kryptex accounts can\'t be paid any more. Put your own Pearl address (prl1p…) in the flight sheet\'s wallet template.');
+      .toBe('MVSS can\'t start: Kryptex accounts can\'t be paid any more. Put your own Pearl address (prl1p…) in the flight sheet\'s wallet template.');
     expect(H.startupMessage(['invalid Pearl address: krxABCD12']))
       .toContain('Kryptex accounts can\'t be paid any more.');
   });
@@ -109,34 +109,34 @@ describe('startupMessage', () => {
 
   test('anything else points at Extra config', () => {
     expect(H.startupMessage(['unknown option: --difficulty', 'unknown region: mars (choices: us)']))
-      .toBe('LLMJob Earn can\'t start: unknown option: --difficulty; unknown region: mars (choices: us). Check Extra config arguments in the flight sheet.');
+      .toBe('MVSS can\'t start: unknown option: --difficulty; unknown region: mars (choices: us). Check Extra config arguments in the flight sheet.');
   });
 });
 
 describe('coreLoadMessage', () => {
   test('a glibc or libstdc++ the system lacks means the image is too old', () => {
-    const line = 'Pearl core: /hive/miners/custom/llmjob-earn/pearl_core.node is there but would not load: '
+    const line = 'Pearl core: /hive/miners/custom/mvss/pearl_core.node is there but would not load: '
       + "/lib/x86_64-linux-gnu/libc.so.6: version `GLIBC_2.34' not found (required by pearl_core.node)";
-    expect(H.coreLoadMessage(line)).toBe('LLMJob Earn can\'t mine: this HiveOS image is too old (the mining core '
+    expect(H.coreLoadMessage(line)).toBe('MVSS can\'t mine: this HiveOS image is too old (the mining core '
       + 'needs GLIBC_2.34). Update the rig to the latest HiveOS image.');
     expect(H.coreLoadMessage("x: version 'GLIBCXX_3.4.29' not found")).toContain('needs GLIBCXX_3.4.29');
   });
 
   // What the CI container run on Ubuntu 20.04 logged for --core amd.
   test('a ROCm library the AMD core cannot find means ROCm is not installed', () => {
-    const line = 'Pearl core: AMD build (ROCm) · /hive/miners/custom/llmjob-earn/pearl_core_hip.node is there but '
+    const line = 'Pearl core: AMD build (ROCm) · /hive/miners/custom/mvss/pearl_core_hip.node is there but '
       + 'would not load: libamdhip64.so.7: cannot open shared object file: No such file or directory. It needs the '
       + 'ROCm 7 HIP runtime (libamdhip64.so.7): install rocm-hip-runtime 7.x, or put ROCm\'s lib folder on LD_LIBRARY_PATH';
-    expect(H.coreLoadMessage(line)).toBe('LLMJob Earn can\'t mine: the AMD core needs ROCm 7\'s HIP runtime '
+    expect(H.coreLoadMessage(line)).toBe('MVSS can\'t mine: the AMD core needs ROCm 7\'s HIP runtime '
       + '(libamdhip64.so.7), and this rig doesn\'t have it. Install rocm-hip-runtime 7.x.');
   });
 
   test('anything else is passed on without the log prefix and folder, cut to a length the dashboard shows', () => {
-    expect(H.coreLoadMessage('Pearl core: /hive/miners/custom/llmjob-earn/pearl_core.node is there but would not '
+    expect(H.coreLoadMessage('Pearl core: /hive/miners/custom/mvss/pearl_core.node is there but would not '
       + 'load: undefined symbol: napi_foo'))
-      .toBe('LLMJob Earn can\'t mine: pearl_core.node would not load: undefined symbol: napi_foo');
-    expect(H.coreLoadMessage('x'.repeat(400))).toBe('LLMJob Earn can\'t mine: ' + 'x'.repeat(279) + '…');
-    expect(H.coreLoadMessage(null)).toBe('LLMJob Earn can\'t mine: ');
+      .toBe('MVSS can\'t mine: pearl_core.node would not load: undefined symbol: napi_foo');
+    expect(H.coreLoadMessage('x'.repeat(400))).toBe('MVSS can\'t mine: ' + 'x'.repeat(279) + '…');
+    expect(H.coreLoadMessage(null)).toBe('MVSS can\'t mine: ');
   });
 });
 
@@ -280,9 +280,9 @@ describe('Blackwell cards on an old driver', () => {
   });
 
   test('says which cards need which driver', () => {
-    expect(H.driverMessage(lspci, proc550)).toBe('LLMJob Earn: 2 RTX 50 or other Blackwell cards need NVIDIA driver '
+    expect(H.driverMessage(lspci, proc550)).toBe('MVSS: 2 RTX 50 or other Blackwell cards need NVIDIA driver '
       + '570 or newer, and this rig has 550. Run nvidia-driver-update in Hive Shell.');
-    expect(H.driverMessage('02:00.0 0300: 10de:2b85', '')).toBe('LLMJob Earn: the RTX 50 or other Blackwell card at '
+    expect(H.driverMessage('02:00.0 0300: 10de:2b85', '')).toBe('MVSS: the RTX 50 or other Blackwell card at '
       + '02:00.0 needs NVIDIA driver 570 or newer, and this rig has none loaded. Run nvidia-driver-update in Hive Shell.');
   });
 

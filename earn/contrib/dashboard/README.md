@@ -29,8 +29,8 @@ That does not exist yet.
 ## Install
 
 ```sh
-sudo cp llmjob-earn.default.example /etc/default/llmjob-earn
-sudo "$EDITOR" /etc/default/llmjob-earn      # at minimum EARN_ADDRESS and EARN_BIN
+sudo cp mvss.default.example /etc/default/mvss
+sudo "$EDITOR" /etc/default/mvss      # at minimum EARN_ADDRESS and EARN_BIN
 sudo ./install.sh
 ```
 
@@ -50,7 +50,7 @@ It wants **at least 128 columns**. Narrower and the model row wraps.
 ## How mode switching works
 
 Arrow keys move the highlight; the switch fires once the selection settles.
-Switching rewrites the `EARN_MODE` line in `/etc/default/llmjob-earn` — only that
+Switching rewrites the `EARN_MODE` line in `/etc/default/mvss` — only that
 line, the rest of the file is preserved — and restarts the unit, because systemd
 re-reads an `EnvironmentFile` only at exec. `OFF` stops the unit and records the
 choice, so a reboot does not resurrect the previous mode.

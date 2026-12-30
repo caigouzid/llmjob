@@ -2,21 +2,23 @@
 
 // Where LLM models live on disk (#336). Each Earn instance keeps its models in
 // its own usual folder: the desktop app in userData/llm, the CLI in
-// <home>/.local/share/llmjob-earn/llm. Before downloading a model, an instance
+// <home>/.local/share/mvss/llm. Before downloading a model, an instance
 // looks for the same file in the other folders below, and links a copy it finds
 // into its own folder (llmEngineManager), so a machine keeps one copy.
 //
 // The CLI's folder is under the user's home from the system's user database,
 // not $HOME. A rig that runs one CLI per GPU gives each its own HOME
 // (/home/worker and /home/worker/.miner-a2000), and both should use
-// /home/worker/.local/share/llmjob-earn/llm. llama-server stays under $HOME:
+// /home/worker/.local/share/mvss/llm. llama-server stays under $HOME:
 // only models move. LLMJOB_MODEL_DIR, or the CLI's --model-dir, picks another
 // folder, for instances that run as different users.
 
 const os = require('os');
 const path = require('path');
 
-const APP = 'llmjob-earn';
+const APP = 'mvss';
+// app.setName('MVSS') makes Electron's userData folder use this spelling.
+const DESKTOP_APP = 'MVSS';
 
 // The home folder from the user database. os.homedir() reads $HOME first;
 // os.userInfo() does not. It can throw (a uid with no passwd entry, in some
@@ -47,11 +49,11 @@ function legacyModelDirs({ env = process.env, osMod = os, platform = process.pla
   const homes = [osMod.homedir(), realHome(osMod)];
   const dirs = homes.map((h) => path.join(h, '.local', 'share', APP, 'llm'));
   if (platform === 'win32') {
-    if (env.APPDATA) dirs.push(path.join(env.APPDATA, APP, 'llm'));
+    if (env.APPDATA) dirs.push(path.join(env.APPDATA, DESKTOP_APP, 'llm'));
   } else if (platform === 'darwin') {
-    dirs.push(path.join(homes[0], 'Library', 'Application Support', APP, 'llm'));
+    dirs.push(path.join(homes[0], 'Library', 'Application Support', DESKTOP_APP, 'llm'));
   } else {
-    dirs.push(path.join(env.XDG_CONFIG_HOME || path.join(homes[0], '.config'), APP, 'llm'));
+    dirs.push(path.join(env.XDG_CONFIG_HOME || path.join(homes[0], '.config'), DESKTOP_APP, 'llm'));
   }
   return dirs;
 }

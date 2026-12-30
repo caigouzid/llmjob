@@ -31,7 +31,7 @@ describe('sea-entry', () => {
     jest.spyOn(process.stderr, 'write').mockImplementation((s) => { errs.push(String(s)); return true; });
     const exit = jest.spyOn(process, 'exit').mockImplementation(() => {});
     process.exitCode = undefined;
-    process.argv = ['/opt/llmjob/llmjob-earn-cli-linux', '/opt/llmjob/llmjob-earn-cli-linux'].concat(args);
+    process.argv = ['/opt/llmjob/mvss-cli-linux', '/opt/llmjob/mvss-cli-linux'].concat(args);
     await jest.isolateModulesAsync(async () => {
       if (cliArgs) jest.doMock('../src/shared/cliArgs', () => cliArgs);
       require('../src/cli/sea-entry');

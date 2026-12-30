@@ -125,7 +125,7 @@ class TestCommand(Base):
         self.assertEqual((body["restart_policy"], body["autostart_policy"], body["replicas"]), ("always", True, 1))
 
     # The lines of box.sh (at BOX's commit) that an AMD box's command changes.
-    AMD_LINES = "  nvidia-smi --query-gpu=index,name,driver_version,power.limit,clocks.max.sm,compute_cap --format=csv,noheader | sed 's/^/[card] /'\n  declare -A dl; for f in llmjob-earn-cli-linux pearl_core.node pearl_core_cu13.node; do   # all three at once\nif [ ! -f $D/tools ]; then\nN=$(nvidia-smi -L | wc -l)\nCC=$(nvidia-smi --query-gpu=compute_cap --format=csv,noheader | head -1 | tr -d ' .')\n    release) cp $D/rel/pearl_core.node $D/rel/pearl_core_cu13.node $R/ ;;\n  [ $((tick % 5)) = 0 ] && nvidia-smi --query-gpu=index,clocks.sm,clocks.mem,power.draw,power.limit,temperature.gpu,utilization.gpu --format=csv,noheader,nounits |\n"
+    AMD_LINES = "  nvidia-smi --query-gpu=index,name,driver_version,power.limit,clocks.max.sm,compute_cap --format=csv,noheader | sed 's/^/[card] /'\n  declare -A dl; for f in mvss-cli-linux pearl_core.node pearl_core_cu13.node; do   # all three at once\nif [ ! -f $D/tools ]; then\nN=$(nvidia-smi -L | wc -l)\nCC=$(nvidia-smi --query-gpu=compute_cap --format=csv,noheader | head -1 | tr -d ' .')\n    release) cp $D/rel/pearl_core.node $D/rel/pearl_core_cu13.node $R/ ;;\n  [ $((tick % 5)) = 0 ] && nvidia-smi --query-gpu=index,clocks.sm,clocks.mem,power.draw,power.limit,temperature.gpu,utilization.gpu --format=csv,noheader,nounits |\n"
 
     def amd_box(self, cmd):
         if not HAS_SH:
@@ -157,7 +157,7 @@ class TestCommand(Base):
         out = self.amd_box(w.cmd_for("biz-rx9070xt", "prl1abc", "v0.6.8", XMR, 0, "prl-us.kryptex.network:7048", amd=True))
         self.assertNotIn("nvidia-smi", out)
         self.assertIn('echo "[card] 0, $(rocminfo 2>/dev/null | grep -m1 -oE "AMD Radeon[ A-Za-z0-9]+")', out)
-        self.assertIn("for f in pearl_core_hip.node llmjob-earn-cli-linux ", out)
+        self.assertIn("for f in pearl_core_hip.node mvss-cli-linux ", out)
         self.assertIn("release) cp $D/rel/pearl_core_hip.node $D/rel/pearl_core.node ", out)
         self.assertIn("\nN=1\n", out)
         self.assertIn("if false; then", out)   # no CUDA build tools
@@ -3354,14 +3354,14 @@ class TestMonero(Base):
         cmd = w.cmd_for("biz-rtx4080", "prl1abc", "v0.6.0", XMR)
         sed = re.search(r"(sed .*?) > /root/box\.sh", cmd).group(1)
         # The three box.sh lines it changes, as they are at the pinned commit.
-        box = ("  declare -A dl; for f in llmjob-earn-cli-linux pearl_core.node pearl_core_cu13.node; do   # all three at once\n"
+        box = ("  declare -A dl; for f in mvss-cli-linux pearl_core.node pearl_core_cu13.node; do   # all three at once\n"
                "BASE='{\"core\":\"release\",\"env\":{},\"flags\":\"\"}'\n"
                "  rm -rf $R && mkdir -p $R && cp $D/rel/cli $R/\n")
         import subprocess
         out = subprocess.run(["sh", "-c", sed], input=box, capture_output=True, encoding="utf-8").stdout
-        self.assertIn("pearl_core_cu13.node llmjob-xmr-worker; do", out)
+        self.assertIn("pearl_core_cu13.node mvss-xmr-worker; do", out)
         self.assertIn(f"BASE='{{\"core\":\"release\",\"env\":{{}},\"flags\":\"--xmr-address {XMR}\"}}'", out)
-        self.assertIn("cp $D/rel/cli $D/rel/llmjob-xmr-worker $R/ && chmod +x $R/llmjob-xmr-worker", out)
+        self.assertIn("cp $D/rel/cli $D/rel/mvss-xmr-worker $R/ && chmod +x $R/mvss-xmr-worker", out)
         self.assertIn("--cpu-threads 3", w.cmd_for("biz-rtx4080", "prl1abc", "v0.6.0", XMR, 3))
         self.assertNotIn("xmr", w.cmd_for("biz-rtx4080", "prl1abc", "v0.6.0"))
 
@@ -3371,11 +3371,11 @@ class TestMonero(Base):
         # pinned copy fetched none, so every Salad box on v0.7.0 mined on the release fold.
         cmd = w.cmd_for("biz-rtx4080", "prl1abc", "v0.7.0", XMR, 8, "prl-us.kryptex.network:7048")
         sed = re.search(r"(sed .*?) > /root/box\.sh", cmd).group(1)
-        box = ("  declare -A dl; for f in llmjob-earn-cli-linux pearl_core.node pearl_core_cu13.node; do   # all three at once\n"
+        box = ("  declare -A dl; for f in mvss-cli-linux pearl_core.node pearl_core_cu13.node; do   # all three at once\n"
                "    release) cp $D/rel/pearl_core.node $D/rel/pearl_core_cu13.node $R/ ;;\n")
         import subprocess
         out = subprocess.run(["sh", "-c", sed], input=box, capture_output=True, encoding="utf-8").stdout
-        self.assertIn("pearl_core_cu13.node llmjob-xmr-worker pearl_rot_sm86.cubin pearl_rot_sm89.cubin "
+        self.assertIn("pearl_core_cu13.node mvss-xmr-worker pearl_rot_sm86.cubin pearl_rot_sm89.cubin "
                       "pearl_rot_sm120.cubin; do   # all at once", out)
         self.assertIn("release) cp $D/rel/pearl_core.node $D/rel/pearl_core_cu13.node $D/rel/pearl_rot_sm*.cubin $R/ ;;", out)
 
@@ -3693,8 +3693,8 @@ class TestMonero(Base):
     def test_with_follow_latest_the_fleet_takes_the_newest_release_once_its_files_are_up(self):
         # Founder, 7 November: "Please always keep the fleet up to date with the latest version."
         t = self.clock[0]
-        files = [{"name": n} for n in ("llmjob-earn-cli-linux", "pearl_core.node", "pearl_core_cu13.node",
-                                       "llmjob-xmr-worker", "pearl_core_hip.node")]
+        files = [{"name": n} for n in ("mvss-cli-linux", "pearl_core.node", "pearl_core_cu13.node",
+                                       "mvss-xmr-worker", "pearl_core_hip.node")]
         pub = lambda ago: time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(t - ago))
         self.x.cfg.update(box_ver="v0.6.13", follow_latest=True)
         self.http.on("GET", "releases/latest", (200, {"tag_name": "v0.6.14", "published_at": pub(600), "assets": files}))
@@ -4049,7 +4049,7 @@ class TestKryptex(Base):
         sed = re.search(r"(sed .*?) > /root/box\.sh", both).group(1)
         out = subprocess.run(["sh", "-c", sed], input=base, capture_output=True, encoding="utf-8").stdout
         self.assertIn(f"\"flags\":\"--pool prl-us.kryptex.network:7048 --xmr-address {XMR}\"", out)
-        self.assertIn("llmjob-xmr-worker", both)
+        self.assertIn("mvss-xmr-worker", both)
         # No /etc/hosts redirect or local forward any more (the file is read-only on Salad), and no "; curl".
         for c in (cmd, both):
             self.assertNotIn("socat", c)
@@ -5767,7 +5767,7 @@ class TestNodeIdentity(Base):
         k = self.x.node_key("biz-rtx4080")
         home = tempfile.mkdtemp()
         subprocess.run(["/bin/sh", "-c", w.node_step(k)], env={"HOME": home, "PATH": os.environ["PATH"]}, check=True)
-        path = os.path.join(home, ".local", "share", "llmjob-earn", "node.json")
+        path = os.path.join(home, ".local", "share", "mvss", "node.json")
         with open(path, encoding="utf-8") as f:
             self.assertEqual(json.load(f), {"nodeId": k["nodeId"], "publicKey": k["publicKey"], "secretKey": k["secretKey"],
                                             "name": None, "connected": False, "createdAt": k["createdAt"]})
